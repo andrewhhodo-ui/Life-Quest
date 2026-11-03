@@ -120,7 +120,8 @@ textarea{min-height:86px}
 .training-scene{text-align:center;font-size:48px;padding:18px 8px;min-height:92px}
 
 .campfire-bright{filter:saturate(1.25);transform:scale(1.12)}.campfire-low{opacity:.62;transform:scale(.82);filter:saturate(.8)}.campfire-embers{font-size:28px!important;opacity:.8}.campfire-out{font-size:27px!important;opacity:.72;filter:grayscale(1)}
-.streak-badge{cursor:default}.streak-at-risk{border-color:#b77b2d!important}.streak-flame{display:inline-block}.streak-pop{animation:streakPop .7s ease}.streak-overlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:#0009;padding:24px}.streak-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px 22px;text-align:center;max-width:320px;width:100%}.streak-big{font-size:64px;animation:streakPop .8s ease}.streak-sparks{font-size:22px;letter-spacing:12px;animation:streakSpark 1.1s ease both}@keyframes streakPop{0%{transform:scale(.65);opacity:.2}55%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}@keyframes streakSpark{0%{transform:translateY(10px);opacity:0}45%{opacity:1}100%{transform:translateY(-18px);opacity:0}}
+.streak-badge{cursor:default}.streak-at-risk{border-color:#b77b2d!important}.streak-flame{display:inline-block}.streak-overlay{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:#0009;padding:24px}.streak-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px 22px;text-align:center;max-width:320px;width:100%}.fire-relight{position:relative;height:150px}.fire-before,.fire-after{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.fire-before{animation:fireBefore 2.25s ease forwards}.fire-after{opacity:0;animation:fireAfter 2.25s ease forwards}.fire-icon{font-size:68px;line-height:1}.fire-icon.low{opacity:.58;transform:scale(.78);filter:saturate(.75)}.fire-icon.embers{font-size:46px;opacity:.78}.fire-icon.out{font-size:46px;filter:grayscale(1);opacity:.7}.fire-after .fire-icon{filter:saturate(1.35);animation:fireBurst 2.25s ease forwards}.fire-days{font-size:22px;font-weight:800;margin-top:12px}.fire-sparks{position:absolute;inset:5px 0 auto;font-size:22px;letter-spacing:12px;opacity:0;animation:fireSparks 2.25s ease forwards}@keyframes fireBefore{0%,35%{opacity:1}48%,100%{opacity:0}}@keyframes fireAfter{0%,38%{opacity:0}52%,100%{opacity:1}}@keyframes fireBurst{0%,45%{transform:scale(.65)}65%{transform:scale(1.25)}100%{transform:scale(1.08)}}@keyframes fireSparks{0%,42%{opacity:0;transform:translateY(10px)}58%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
+.segment-group{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:7px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.segment-btn{min-height:48px;border:0;border-right:1px solid var(--line);border-radius:0;background:#17212b;color:var(--text);padding:7px 5px;font-size:12px;font-weight:700;cursor:pointer}.segment-btn:last-child{border-right:0}.segment-btn.selected{background:var(--accent);color:#fff}.segment-btn:focus-visible{outline:2px solid #fff;outline-offset:-3px}.reward-preview{text-align:center;margin-top:12px;font-weight:800}.reward-preview .sub{font-weight:400;margin-top:4px}
 
 .bulletin-shell{background:linear-gradient(90deg,#5a351d,#8a5a31 8%,#6b4225 92%,#4b2d1a);border:10px solid #5b351e;border-radius:14px;padding:10px;box-shadow:inset 0 0 0 2px #a8774d;min-height:560px;overflow:hidden;touch-action:pan-y}
 .bulletin-header{text-align:center;background:#efe3c2;color:#352315;font-weight:900;letter-spacing:1.5px;padding:9px;border:2px solid #7c5738;box-shadow:0 2px 5px #0005;margin-bottom:8px}
@@ -147,7 +148,7 @@ const DEFAULT={
   streak:{count:0,lastQualifyingDate:null,lastGraceDate:null},streakCelebration:null,
   announcements:[],bulletinPanel:'announcements',currentAnnouncementId:null,
   quests:[],tutorialQuests:[],
-  currentQuest:null,resolutionStars:0,
+  currentQuest:null,resolutionStars:0,resolutionTime:null,resolutionDifficulty:null,
   innerRingUnlocked:false,outerRingUnlocked:false,
   cornerstoneUnlocked:false,cornerstonePlaced:null,
   placedCornerstone:null,pendingCornerstone:null,
@@ -155,7 +156,7 @@ const DEFAULT={
   questTab:'all',
   chapterQuests:[],subQuests:[],
   constructionReadyAt:null,constructionStage:0,
-  selectedHex:null,placedCornerstones:[],placedBuildings:[],pendingBuilding:null,training:null,trainingPresets:[],trainingHistory:[],selectedTrainingPreset:null,trainingOptionsOpen:false,hierarchyView:null,completionReturn:null,helpSeen:{chapter:false,rarity:false},detailReturn:'home',
+  selectedHex:null,placedCornerstones:[],placedBuildings:[],pendingBuilding:null,training:null,trainingPresets:[],trainingHistory:[],selectedTrainingPreset:null,trainingOptionsOpen:false,hierarchyView:null,completionReturn:null,helpSeen:{chapter:false},detailReturn:'home',
   focusChapterId:null,focusTab:'due',movingCornerstone:null,chapterCollapsed:{},questLogFolder:null,
   requirements:{
     freeQuestCreated:false,freeQuestCompleted:false,
@@ -180,13 +181,15 @@ state.streak=Object.assign({count:0,lastQualifyingDate:null,lastGraceDate:null},
 state.announcements=Array.isArray(state.announcements)?state.announcements:[];state.bulletinPanel=state.bulletinPanel||'announcements';
 state.quests.forEach(q=>{if(!q.priority)q.priority='Normal'});
 if(state.placedCornerstone&&state.placedCornerstone.hex!=null&&!state.placedCornerstones.length)state.placedCornerstones=[state.placedCornerstone];
-state.helpSeen=Object.assign({chapter:false,rarity:false},state.helpSeen||{});
+state.helpSeen=Object.assign({chapter:false},state.helpSeen||{});
 state.chapterCollapsed=state.chapterCollapsed||{};
 state.questLogFolder=state.questLogFolder||null;
 state.questSearch=state.questSearch||'';
 state.questLogView=state.questLogView||'flat';
 state.navHistory=Array.isArray(state.navHistory)?state.navHistory:[];
 state.editCompletionId=state.editCompletionId||null;
+state.resolutionTime=state.resolutionTime||null;state.resolutionDifficulty=state.resolutionDifficulty||null;
+state.subQuests.forEach(x=>{if('rarity' in x)delete x.rarity});
 state.completedFolderSubId=state.completedFolderSubId||null;
 state.questInstanceViewId=state.questInstanceViewId||null;
 state.extendQuestId=state.extendQuestId||null;
@@ -277,7 +280,10 @@ function evaluateLevel(){
   state.innerRingUnlocked=state.level>=3;
   state.outerRingUnlocked=state.level>=5;
 }
-function addRewards(stars){state.xp+=stars*5;state.coins+=stars*5;evaluateLevel();save();syncTutorial()}
+function addRewards(amount){amount=Math.max(0,Number(amount)||0);state.xp+=amount;state.coins+=amount;evaluateLevel();save();syncTutorial()}
+function questRewardScore(stars,timeRating,difficultyRating){stars=Math.max(0,Number(stars)||0);if(stars===0)return 0;return stars*2+Math.max(0,(Number(timeRating)||1)-1)+Math.max(0,(Number(difficultyRating)||1)-1)}
+function lineageRewardEarned(q){const root=questLineageRoot(q);if(!root)return 0;return state.quests.filter(x=>(x.rootQuestId||x.id)===root.id).reduce((n,x)=>n+(Number(x.rewardScore)||0),0)}
+function lineageRewardCap(q){const root=questLineageRoot(q);return (Number(root?.stars)||0)*2+4}
 function getQuest(id){return state.quests.find(q=>q.id===id)}
 function getTutorial(id){return state.tutorialQuests.find(q=>q.id===id)}
 function cornerAt(i){return state.placedCornerstones.find(c=>c.hex===i)}
@@ -338,7 +344,7 @@ function requirementSatisfied(tq){
 function completeTutorialFromSurvey(id,stars){
   const tq=getTutorial(id); if(!tq||tq.completed)return;
   tq.completed=true;tq.earnedStars=Math.min(stars,tq.stars);
-  addRewards(tq.earnedStars);
+  addRewards(tq.earnedStars*2);
 }
 function starDisplay(max,earned,completed){
   if(!completed)return '★'.repeat(max);
@@ -379,7 +385,7 @@ function questLineageHistory(q){
 }
 function beginEditCompletion(id){
   const q=getQuest(id);if(!q||!q.completed)return;
-  state.editCompletionId=id;state.resolutionStars=q.earnedStars||0;save();go('editCompletion')
+  state.editCompletionId=id;state.resolutionStars=q.earnedStars||0;state.resolutionTime=q.timeRating||null;state.resolutionDifficulty=q.difficultyRating||null;save();go('editCompletion')
 }
 function editCompletion(){
   const q=getQuest(state.editCompletionId);
@@ -389,6 +395,7 @@ function editCompletion(){
       <p class="sub">Correct the response you previously recorded. This changes the stars and rewards for this original completion. It does not create a new Quest or change when it was completed.</p>
       <div class="stars">${Array.from({length:q.stars||1},(_,i)=>i+1).map(n=>`<span class="star ${state.resolutionStars>=n?'gold':'empty'}" onclick="setEditCompletionStars(${n})">★</span>`).join('')}</div>
       <div class="star-label">${state.resolutionStars} of ${q.stars||1} Stars</div>
+      ${completionModifierFields()}
       <p class="sub small">Select 0 stars if this occurrence should remain recorded as missed/resolved.</p>
     </div>
     <button class="btn primary" onclick="saveEditCompletion()">Save Corrected Completion</button>
@@ -398,12 +405,18 @@ function editCompletion(){
 function setEditCompletionStars(n){state.resolutionStars=state.resolutionStars===n?0:n;save();render()}
 function saveEditCompletion(){
   const q=getQuest(state.editCompletionId);if(!q)return;
-  const old=q.earnedStars||0,newStars=Math.min(state.resolutionStars,q.stars||state.resolutionStars),delta=newStars-old;
-  q.earnedStars=newStars;q.resolvedMissed=newStars===0;
-  state.xp=Math.max(0,(state.xp||0)+delta*5);
-  state.coins=Math.max(0,(state.coins||0)+delta*5);
-  evaluateLevel();
-  state.currentQuest={kind:'quest',...q};state.questInstanceViewId=q.id;state.editCompletionId=null;state.resolutionStars=0;
+  const newStars=Math.min(state.resolutionStars,q.stars||state.resolutionStars);
+  if(newStars>0&&(!state.resolutionTime||!state.resolutionDifficulty)){alert('Choose Time and Difficulty.');return}
+  const oldScore=Number(q.rewardScore)||0;
+  const baseStars=Number(q.reopenBaseStars)||0;
+  const incrementalStars=Math.max(0,newStars-baseStars);
+  const rawScore=questRewardScore(incrementalStars,state.resolutionTime,state.resolutionDifficulty);
+  const others=lineageRewardEarned(q)-oldScore;
+  const newScore=Math.min(rawScore,Math.max(0,lineageRewardCap(q)-others));
+  const delta=newScore-oldScore;
+  q.earnedStars=newStars;q.resolvedMissed=newStars===0;q.timeRating=newStars?state.resolutionTime:null;q.difficultyRating=newStars?state.resolutionDifficulty:null;q.rewardScore=newScore;
+  state.xp=Math.max(0,(state.xp||0)+delta);state.coins=Math.max(0,(state.coins||0)+delta);evaluateLevel();
+  state.currentQuest={kind:'quest',...q};state.questInstanceViewId=q.id;state.editCompletionId=null;state.resolutionStars=0;state.resolutionTime=null;state.resolutionDifficulty=null;
   save();navBack()
 }
 function reopenQuest(id){
@@ -418,7 +431,8 @@ function reopenQuest(id){
     earnedStars:current,
     createdAt:new Date().toISOString(),
     rootQuestId:root.id,
-    reopenedFromId:original.id
+    reopenedFromId:original.id,
+    reopenBaseStars:current
   };
   state.quests.push(q);
   state.questInstanceViewId=q.id;
@@ -486,11 +500,11 @@ function streakStatus(){
  if(gap===4&&st.lastGraceDate&&calendarDiffDays(st.lastGraceDate,today)===1)return {state:'protected',fire:'extinguished',count:st.count,gap};
  return {state:'broken',fire:'extinguished',count:0,gap};
 }
-function registerStreakCompletion(){const today=todayISO(),st=state.streak||(state.streak={count:0,lastQualifyingDate:null,lastGraceDate:null});if(st.lastQualifyingDate===today)return false;const status=streakStatus();st.count=(status.state==='broken'||status.state==='none')?1:(st.count||0)+1;st.lastQualifyingDate=today;st.lastGraceDate=null;state.streakCelebration=st.count;return true}
+function registerStreakCompletion(){const today=todayISO(),st=state.streak||(state.streak={count:0,lastQualifyingDate:null,lastGraceDate:null});if(st.lastQualifyingDate===today)return false;const status=streakStatus(),fromCount=status.count||0,fromFire=status.fire||'extinguished';st.count=(status.state==='broken'||status.state==='none')?1:(st.count||0)+1;st.lastQualifyingDate=today;st.lastGraceDate=null;state.streakCelebration={fromCount,fromFire,toCount:st.count};setTimeout(()=>{if(state.streakCelebration){state.streakCelebration=null;save();render()}},2350);return true}
 function saveStreakGrace(){const status=streakStatus();if(status.state!=='risk')return;if((state.coins||0)<10){alert('You need 10 Coins to protect this streak.');return}state.coins-=10;state.streak.lastGraceDate=todayISO();save();render()}
 function streakGracePrompt(){const x=streakStatus();if(x.state!=='risk'||state.streakPromptDismissed===todayISO())return '';return `<div class="streak-overlay"><div class="streak-card"><div class="streak-big">⚫</div><h2>${x.count}-day streak at risk</h2><p class="sub">The fire has gone out. This is your only protection window. Spend 🪙 10 to preserve your streak for one more day.</p><button class="btn primary" ${state.coins<10?'disabled':''} onclick="saveStreakGrace()">Protect Streak — 10 Coins</button><button class="btn ghost" onclick="dismissStreakPrompt()">Not Now</button></div></div>`}
 function dismissStreakPrompt(){state.streakPromptDismissed=todayISO();save();render()}
-function streakCelebration(){const n=state.streakCelebration;if(!n)return '';return `<div class="streak-overlay" onclick="dismissStreakCelebration()"><div class="streak-card"><div class="streak-sparks">✦ ✦ ✦</div><div class="streak-big">🔥</div><h2>${n} DAY STREAK!</h2><p class="sub">The fire burns bright.</p><button class="btn primary" onclick="event.stopPropagation();dismissStreakCelebration()">Continue</button></div></div>`}
+function streakCelebration(){const c=state.streakCelebration;if(!c)return '';const before=c.fromFire==='embers'?'🟠':c.fromFire==='extinguished'?'⚫':'🔥',cls=c.fromFire==='embers'?'embers':c.fromFire==='extinguished'?'out':'low';return `<div class="streak-overlay" onclick="dismissStreakCelebration()"><div class="streak-card"><div class="fire-relight"><div class="fire-before"><div class="fire-icon ${cls}">${before}</div><div class="fire-days">${c.fromCount} days</div></div><div class="fire-after"><div class="fire-sparks">✦ ✦ ✦</div><div class="fire-icon">🔥</div><div class="fire-days">${c.toCount} days</div></div></div></div></div>`}
 function dismissStreakCelebration(){state.streakCelebration=null;save();render()}
 function campfireVisual(){const x=streakStatus();if(x.fire==='bright')return `<div class="fire campfire-bright" title="Fire burning bright">🔥</div>`;if(x.fire==='low')return `<div class="fire campfire-low" title="Low flame — complete a Quest today">🔥</div>`;if(x.fire==='embers')return `<div class="fire campfire-embers" title="Embers — your fire needs attention">🟠</div>`;return `<div class="fire campfire-out" title="Fire extinguished">⚫</div>`}
 function hud(){const pct=Math.max(0,Math.min(100,Math.round(xpIntoCurrentLevel()/xpNeededForNextLevel()*100)));const x=streakStatus();return `<div class="hud"><div class="badge"><strong>Lv ${state.level}</strong><div class="xpbar"><div class="xpfill" style="width:${pct}%"></div></div></div><div class="badge streak-badge ${x.state==='risk'?'streak-at-risk':''}"><span class="streak-flame">🔥</span> ${x.count||0} days</div><div class="badge">${state.xp} XP · 🪙 ${state.coins}</div></div>`}
@@ -771,6 +785,7 @@ function resolve(){
     ${q.kind==='tutorial'&&q.id==='t2'?`<div class="tip">1 star means you created your Free Quest. 2 stars means you created and completed your Free Quest.</div>`:''}
     <div class="stars">${Array.from({length:q.stars},(_,i)=>i+1).map(n=>`<span class="star ${state.resolutionStars>=n?'gold':'empty'}" onclick="setResolution(${n})">${state.resolutionStars>=n?'★':'★'}</span>`).join('')}</div>
     <div class="star-label">${state.resolutionStars} of ${q.stars} Stars</div>
+    ${q.kind==='tutorial'?'':completionModifierFields()}
     <div class="field"><label>Notes (Optional)</label><textarea id="notes"></textarea></div>
   </div>
   <button class="btn primary" onclick="submitResolution()">Complete Quest</button>
@@ -778,31 +793,34 @@ function resolve(){
   <button class="btn ghost" onclick="alert('Cancel Quest is specified but not implemented in this prototype.')">Cancel Quest</button>
   <button class="btn ghost" onclick="go('questDetail')">Back</button></div>`;
 }
-function setResolution(n){const q=state.currentQuest;if(q?.kind==='quest'&&q.rootQuestId){const base=cumulativeEarnedStars(q);if(n<base)return}state.resolutionStars=state.resolutionStars===n?0:n;save();render()}
+function completionModifierFields(){
+ const disabled=state.resolutionStars===0?' disabled':'';
+ return `<div class="field"><label>Time</label><div class="segment-group">${[['< 30 min',1],['30–65 min',2],['65+ min',3]].map(([label,n])=>`<button type="button" class="segment-btn ${state.resolutionTime===n?'selected':''}"${disabled} onclick="setCompletionModifier('time',${n})">${label}</button>`).join('')}</div></div><div class="field"><label>Difficulty</label><div class="segment-group">${[['Mild',1],['Moderate',2],['Severe',3]].map(([label,n])=>`<button type="button" class="segment-btn ${state.resolutionDifficulty===n?'selected':''}"${disabled} onclick="setCompletionModifier('difficulty',${n})">${label}</button>`).join('')}</div></div>${state.resolutionStars>0&&state.resolutionTime&&state.resolutionDifficulty?`<div class="reward-preview">+${questRewardScore(state.resolutionStars,state.resolutionTime,state.resolutionDifficulty)} XP · 🪙 +${questRewardScore(state.resolutionStars,state.resolutionTime,state.resolutionDifficulty)}<div class="sub small">Completion + Time + Difficulty</div></div>`:''}`
+}
+function setCompletionModifier(kind,n){if(state.resolutionStars===0)return;if(kind==='time')state.resolutionTime=n;else state.resolutionDifficulty=n;save();render()}
+function setResolution(n){const q=state.currentQuest;if(q?.kind==='quest'&&q.rootQuestId){const base=cumulativeEarnedStars(q);if(n<base)return}state.resolutionStars=state.resolutionStars===n?0:n;if(state.resolutionStars===0){state.resolutionTime=null;state.resolutionDifficulty=null}save();render()}
 function submitResolution(){
-  const q=state.currentQuest;const prior=(q.kind==='quest'&&q.rootQuestId)?(getQuest(q.id)?.earnedStars||0):0;const earned=Math.min(state.resolutionStars,q.stars);const rewardDelta=Math.max(0,earned-prior);
+  const q=state.currentQuest;const prior=(q.kind==='quest'&&q.rootQuestId)?(getQuest(q.id)?.earnedStars||0):0;const earned=Math.min(state.resolutionStars,q.stars);
+  if(q.kind!=='tutorial'&&earned>0&&(!state.resolutionTime||!state.resolutionDifficulty)){alert('Choose Time and Difficulty.');return}
   if(q.kind==='tutorial'){
     completeTutorialFromSurvey(q.id,earned);
     if(q.id==='t1'&&!state.firstHomeReadyAt&&!state.firstHomeUpgraded)state.firstHomeReadyAt=Date.now()+5*60*1000;
   }else{
     const rec=getQuest(q.id);
     if(rec&&!rec.completed){
-      rec.completed=true;rec.earnedStars=earned;rec.completedAt=new Date().toISOString();
-      addRewards(q.rootQuestId?rewardDelta:earned);
+      const incrementalStars=Math.max(0,earned-prior);
+      const rawScore=questRewardScore(incrementalStars,state.resolutionTime,state.resolutionDifficulty);
+      const available=Math.max(0,lineageRewardCap(rec)-lineageRewardEarned(rec));
+      const rewardScore=Math.min(rawScore,available);
+      rec.completed=true;rec.earnedStars=earned;rec.completedAt=new Date().toISOString();rec.timeRating=earned?state.resolutionTime:null;rec.difficultyRating=earned?state.resolutionDifficulty:null;rec.rewardScore=rewardScore;
+      addRewards(rewardScore);
       if(earned>0)registerStreakCompletion();
       if(rec.tutorialFree){state.requirements.freeQuestCompleted=true}
-      if(rec.parentSubQuestId){
-        state.requirements.childQuestCompleted=true;
-        if(!state.constructionReadyAt)state.constructionReadyAt=Date.now()+60*60*1000;
-        updateChapterProgress(rec.parentSubQuestId);
-      }
+      if(rec.parentSubQuestId){state.requirements.childQuestCompleted=true;if(!state.constructionReadyAt)state.constructionReadyAt=Date.now()+60*60*1000;updateChapterProgress(rec.parentSubQuestId)}
     }
   }
-  state.currentQuest=null;state.resolutionStars=0;syncTutorial();
-  const hist=(state.navHistory||[]).filter(h=>!['resolve','reward','questDetail'].includes(h.screen));
-  state.completionReturn=hist.length?hist[hist.length-1]:{screen:'home'};
-  state.navHistory=hist.slice(0,-1);
-  state.screen='reward';save();render();
+  state.currentQuest=null;state.resolutionStars=0;state.resolutionTime=null;state.resolutionDifficulty=null;syncTutorial();
+  const hist=(state.navHistory||[]).filter(h=>!['resolve','reward','questDetail'].includes(h.screen));state.completionReturn=hist.length?hist[hist.length-1]:{screen:'home'};state.navHistory=hist.slice(0,-1);state.screen='reward';save();render();
 }
 function finishResolution(){const h=state.completionReturn||{screen:'home'};state.completionReturn=null;restoreSnapshot(h);save();render()}
 function reward(){return `<div class="screen center"><div style="font-size:50px">✨</div><h2>Quest Resolved</h2><p class="sub">XP and coins were added.</p><button class="btn primary" onclick="finishResolution()">Continue</button></div>`}
@@ -1274,27 +1292,11 @@ function cornerstoneLanding(){
  ${chapters.length?chapters.map(ch=>{const collapsed=!!state.chapterCollapsed[ch.id];return `<div class="chapter-row" data-chapter-id="${ch.id}" ondragover="event.preventDefault()" ondrop="chapterDrop(event,'${ch.id}','${esc(c.name)}')"><span class="drag-handle" draggable="true" ondragstart="chapterDragStart(event,'${ch.id}')" onpointerdown="beginPointerReorder(event,'chapter','${ch.id}')" onpointermove="movePointerReorder(event)" onpointerup="endPointerReorder(event)" onpointercancel="endPointerReorder(event)">≡</span><div class="card chapter-main" onclick="openHierarchyDetail('chapter','${ch.id}')"><div class="between"><strong>${esc(ch.title)}</strong><span>${esc(ch.archetype)}</span></div><div class="progress"><div style="width:${ch.progress||0}%"></div></div><div class="sub small">${ch.progress||0}% complete</div>${collapsed?'':`<div class="chapter-subscroll">${renderSubTree(ch.id)}</div>`}</div><div class="chapter-controls"><button onclick="toggleChapterCollapsed('${ch.id}',event)">${collapsed?'⌄':'⌃'}</button></div></div>`}).join(''):'<div class="card sub">No Chapter Quests yet.</div>'}
  <button class="btn primary" onclick="go('cornerstoneCreateMenu')">＋ Create Quest</button><button class="btn" onclick="moveCornerstone()">Move Cornerstone</button><button class="btn danger" onclick="tearDownCornerstone()">Tear Down</button><button class="btn ghost" onclick="navHome()">← Back to Settlement</button></div>`;
 }
-const SUBQUEST_RARITIES=['Common','Uncommon','Rare','Epic','Legendary'];
-const SUBQUEST_RARITY_HELP={
-  Common:'Standard milestone',
-  Uncommon:'Substantial milestone',
-  Rare:'Major milestone',
-  Epic:'Exceptional milestone',
-  Legendary:'Defining milestone'
-};
-function rarityOptions(selected='Common'){
-  return SUBQUEST_RARITIES.map(r=>`<option value="${r}" ${r===selected?'selected':''}>${r}</option>`).join('');
-}
-function rarityHelperText(rarity){return SUBQUEST_RARITY_HELP[rarity]||SUBQUEST_RARITY_HELP.Common}
-function updateRarityHelp(selectId='subRarity',helpId='subRarityHelp'){
-  const sel=document.getElementById(selectId),help=document.getElementById(helpId);if(!sel||!help)return;
-  help.textContent=rarityHelperText(sel.value);
-}
 function subQuestProgress(subId){const qs=state.quests.filter(q=>q.parentSubQuestId===subId),done=qs.filter(q=>q.completed).length;return {done,total:qs.length,pct:qs.length?Math.round(done/qs.length*100):0}}
 function renderSubTree(chapterId){
   const subs=orderedSubs(chapterId);
   if(!subs.length)return '';
-  return `<div class="tree-list">${subs.map(s=>{const p=subQuestProgress(s.id);return `<div class="item subrow" data-sub-id="${s.id}" ondragover="event.preventDefault()" ondrop="subDrop(event,'${s.id}')"><span class="drag-handle" draggable="true" title="Drag to reorder" ondragstart="subDragStart(event,'${s.id}')" onpointerdown="beginPointerReorder(event,'sub','${s.id}')" onpointermove="movePointerReorder(event)" onpointerup="endPointerReorder(event)" onpointercancel="endPointerReorder(event)">≡</span><div style="flex:1" onclick="event.stopPropagation();openHierarchyDetail('sub','${s.id}')"><div class="between"><strong>${esc(s.title)}</strong><span class="badge">${esc(s.rarity||'Common')}</span></div><div class="progress"><div style="width:${p.pct}%"></div></div><div class="sub small">${p.done}/${p.total} Active Quests complete</div></div></div>`}).join('')}</div>`;
+  return `<div class="tree-list">${subs.map(s=>{const p=subQuestProgress(s.id);return `<div class="item subrow" data-sub-id="${s.id}" ondragover="event.preventDefault()" ondrop="subDrop(event,'${s.id}')"><span class="drag-handle" draggable="true" title="Drag to reorder" ondragstart="subDragStart(event,'${s.id}')" onpointerdown="beginPointerReorder(event,'sub','${s.id}')" onpointermove="movePointerReorder(event)" onpointerup="endPointerReorder(event)" onpointercancel="endPointerReorder(event)">≡</span><div style="flex:1" onclick="event.stopPropagation();openHierarchyDetail('sub','${s.id}')"><div class="between"><strong>${esc(s.title)}</strong></div><div class="progress"><div style="width:${p.pct}%"></div></div><div class="sub small">${p.done}/${p.total} Active Quests complete</div></div></div>`}).join('')}</div>`;
 }
 function cornerstoneCreateMenu(){return `<div class="screen"><h2>Create in ${esc(state.placedCornerstone?.name||'Cornerstone')}</h2><div class="card"><button class="btn primary" onclick="go('createChapter')">＋ Chapter Quest</button><button class="btn" ${state.chapterQuests.length?'':'disabled'} onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Sub-Quest</button><button class="btn" ${state.subQuests.length?'':'disabled'} onclick="state.editorDefaults={questType:'Cornerstone Quest',cornerstone:state.placedCornerstone?.name||''};go('createQuest')">＋ Active Quest</button></div><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`}
 
@@ -1363,7 +1365,6 @@ function editSubQuest(id){
     <h2>Edit Sub-Quest</h2>
     <div class="field"><label>Cornerstone</label><select id="editSubCornerstone" onchange="updateSubQuestChapterChoices('editSubCornerstone','editSubChapter')">${subQuestCornerstoneNames().map(n=>`<option value="${esc(n)}" ${n===cornerstone?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
     <div class="field"><label>Chapter Quest</label><select id="editSubChapter">${subQuestChapterOptions(cornerstone,sub.chapterId)}</select></div>
-    <div class="field"><label>Rarity</label><select id="editSubRarity" onchange="updateRarityHelp('editSubRarity','editSubRarityHelp')">${rarityOptions(sub.rarity||'Common')}</select><div class="sub small" id="editSubRarityHelp" style="margin-top:6px">${esc(rarityHelperText(sub.rarity||'Common'))}</div></div>
     <div class="field"><label>Title</label><input id="editSubTitle" value="${esc(sub.title)}"></div>
     <div class="field"><label>Description (Optional)</label><textarea id="editSubDesc">${esc(sub.description||'')}</textarea></div>
     <div class="sticky-actions">
@@ -1380,7 +1381,6 @@ function saveSubQuest(id){
   const oldChapterId=sub.chapterId;
   sub.chapterId=newChapterId;sub.freeStanding=chosenCorner==='Free Quest';
   if(oldChapterId!==newChapterId){normalizeSubOrders(oldChapterId);sub.order=state.subQuests.filter(s=>s.chapterId===newChapterId&&s.id!==id).length;normalizeSubOrders(newChapterId)}
-  sub.rarity=document.getElementById('editSubRarity').value;
   sub.title=title;
   sub.description=document.getElementById('editSubDesc').value.trim();
   save();openHierarchyDetail('sub',id);
@@ -1427,13 +1427,13 @@ function hierarchyDetail(){
   const allSubQuests=type==='sub'?state.quests.filter(q=>q.parentSubQuestId===id).sort(activeQuestSort):[];
   const activeQuests=allSubQuests.filter(q=>!q.completed);
   const completedQuests=allSubQuests.filter(q=>q.completed);
-  const heading=type==='chapter'?`${esc(obj.title)} - ${esc(obj.archetype)}`:`${esc(obj.title)} - ${esc(obj.rarity||'Common')}`;
+  const heading=type==='chapter'?`${esc(obj.title)} - ${esc(obj.archetype)}`:esc(obj.title);
   return `<div class="screen"><h2>${heading}</h2>
     <div class="row" style="align-items:stretch"><div class="detail-field" style="flex:1;margin-top:0"><b>Cornerstone</b>${esc(chapter?.cornerstone||'—')}</div><div class="detail-field" style="flex:1;margin-top:0"><b>Quest Type</b>${type==='chapter'?'Chapter Quest':'Sub-Quest'}</div></div>
     ${type==='sub'?`<div class="detail-field"><b>Chapter Quest</b>${esc(chapter?.title||'—')}</div>`:''}
     <div class="detail-field"><b>Description</b>${esc(obj.description||'—')}</div>
     ${type==='chapter'?`<div class="between" style="margin-top:18px"><h3 style="margin:0">Sub-Quests</h3><button class="btn" style="width:auto;margin:0" onclick="openCreateSubQuest('${id}')">＋ Sub-Quest</button></div>
-      <div style="margin-top:10px">${subs.length?subs.map(s=>`<div class="card" draggable="true" ondragstart="subDragStart(event,'${s.id}')" ondragover="event.preventDefault()" ondrop="subDropOnChapter(event,'${s.id}','${id}')" onclick="openHierarchyDetail('sub','${s.id}','chapter','${id}')"><div class="between"><span><span class="drag-handle" title="Drag to reorder" onclick="event.stopPropagation()">≡</span> <strong>${esc(s.title)}</strong></span><span class="badge">${esc(s.rarity||'Common')}</span></div><div class="progress"><div style="width:${subQuestProgress(s.id).pct}%"></div></div><div class="sub small">${subQuestProgress(s.id).done}/${subQuestProgress(s.id).total} Active Quests complete</div></div>`).join(''):'<div class="card sub">No Sub-Quests yet.</div>'}</div>`:
+      <div style="margin-top:10px">${subs.length?subs.map(s=>`<div class="card" draggable="true" ondragstart="subDragStart(event,'${s.id}')" ondragover="event.preventDefault()" ondrop="subDropOnChapter(event,'${s.id}','${id}')" onclick="openHierarchyDetail('sub','${s.id}','chapter','${id}')"><div class="between"><span><span class="drag-handle" title="Drag to reorder" onclick="event.stopPropagation()">≡</span> <strong>${esc(s.title)}</strong></span></div><div class="progress"><div style="width:${subQuestProgress(s.id).pct}%"></div></div><div class="sub small">${subQuestProgress(s.id).done}/${subQuestProgress(s.id).total} Active Quests complete</div></div>`).join(''):'<div class="card sub">No Sub-Quests yet.</div>'}</div>`:
       `<div class="between" style="margin-top:18px"><h3 style="margin:0">Active Quests</h3><button class="btn" style="width:auto;margin:0" onclick="openCreateActiveQuest('${id}')">＋ Active Quest</button></div>
       <div style="margin-top:10px">${activeQuests.length?activeQuests.map(q=>`<div class="card" onclick="openLoggedQuest('${q.id}',false)"><div class="between"><strong>${esc(q.title)}</strong><span>Active</span></div><div class="sub small">Active Quest · ${starDisplay(q.stars,q.earnedStars||0,false)}</div></div>`).join(''):'<div class="card sub">No Active Quests yet.</div>'}
       ${completedQuests.length?`<div class="card quest-card" style="margin-top:12px" onclick="openCompletedQuestFolder('${id}')"><div class="between"><strong>📁 Completed Quests</strong><span>${completedQuests.length}</span></div><div class="sub small">View completed Active Quests</div></div>`:''}</div>`}
@@ -1458,7 +1458,6 @@ function openCreateSubQuest(chapterId){
   state.subQuestDefaults={chapterId:ch.id,returnType:'chapter',returnId:ch.id};save();go('createSubQuest');
 }
 function createSubQuest(){
-  const firstTip=!state.helpSeen.rarity;state.helpSeen.rarity=true;
   const d=state.subQuestDefaults||{};
   const selectedId=d.chapterId||'';
   const selectedChapter=state.chapterQuests.find(c=>c.id===selectedId);
@@ -1468,8 +1467,6 @@ function createSubQuest(){
   return `<div class="screen"><h2>New Sub-Quest</h2>
     <div class="field"><label>Cornerstone</label><select id="subCornerstone" onchange="updateSubQuestChapterChoices('subCornerstone','subChapter')">${subQuestCornerstoneNames().map(n=>`<option value="${esc(n)}" ${n===selectedCornerstone?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
     <div class="field"><label>Chapter Quest</label><select id="subChapter">${subQuestChapterOptions(selectedCornerstone,chapterForCornerstone?.id||'')}</select></div>
-    <div class="field"><label>Rarity</label><select id="subRarity" onchange="updateRarityHelp()">${rarityOptions('Common')}</select><div class="sub small" id="subRarityHelp" style="margin-top:6px">${esc(rarityHelperText('Common'))}</div></div>
-    ${firstTip?`<div class="tip">Rarity represents the scope and significance of this milestone within your Chapter Quest. It does not affect Building Points (BP) or building stages in this prototype.</div>`:`<button class="btn ghost" onclick="alert('Rarity represents the scope and significance of this milestone within your Chapter Quest. Common = standard milestone; Uncommon = substantial; Rare = major; Epic = exceptional; Legendary = defining. Building Points (BP) effects are not active in this prototype.')">? Rarity Help</button>`}
     <div class="field"><label>Title</label><input id="subTitle"></div>
     <div class="field"><label>Description (Optional)</label><textarea id="subDesc"></textarea></div>
     <button class="btn primary" onclick="submitSubQuest()">＋ Create Sub-Quest</button><button class="btn ghost" onclick="cancelCreateSubQuest()">Back</button></div>`;
@@ -1482,7 +1479,7 @@ function submitSubQuest(){
   const title=document.getElementById('subTitle').value.trim();if(!title){alert('Title is required.');return}
   const chosenCorner=document.getElementById('subCornerstone').value;const chapterId=chosenCorner==='Free Quest'?null:document.getElementById('subChapter').value;if(chosenCorner!=='Free Quest'&&!chapterId){alert('Choose a Chapter Quest.');return}
   const d=state.subQuestDefaults||{};
-  state.subQuests.push({id:'s-'+Date.now(),chapterId,freeStanding:chosenCorner==='Free Quest',title,description:document.getElementById('subDesc').value.trim(),rarity:document.getElementById('subRarity').value,order:state.subQuests.filter(s=>s.chapterId===chapterId).length,createdAt:new Date().toISOString()});
+  state.subQuests.push({id:'s-'+Date.now(),chapterId,freeStanding:chosenCorner==='Free Quest',title,description:document.getElementById('subDesc').value.trim(),order:state.subQuests.filter(s=>s.chapterId===chapterId).length,createdAt:new Date().toISOString()});
   state.requirements.subQuestCreated=true;state.subQuestDefaults=null;syncTutorial();save();
   if(d.returnType&&d.returnId){openHierarchyDetail(d.returnType,d.returnId);return}go('cornerstoneLanding');
 }
