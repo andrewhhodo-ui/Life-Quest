@@ -414,7 +414,7 @@ function saveEditCompletion(){
   const others=lineageRewardEarned(q)-oldScore;
   const newScore=Math.min(rawScore,Math.max(0,lineageRewardCap(q)-others));
   const delta=newScore-oldScore;
-  q.earnedStars=newStars;q.resolvedMissed=newStars===0;q.timeRating=newStars?state.resolutionTime:null;q.difficultyRating=newStars?state.resolutionDifficulty:null;q.rewardScore=newScore;
+  q.earnedStars=newStars;q.resolvedMissed=newStars===0;q.autoClosed=newStars===0&&!!q.autoClosed;q.timeRating=newStars?state.resolutionTime:null;q.difficultyRating=newStars?state.resolutionDifficulty:null;q.rewardScore=newScore;
   state.xp=Math.max(0,(state.xp||0)+delta);state.coins=Math.max(0,(state.coins||0)+delta);evaluateLevel();
   state.currentQuest={kind:'quest',...q};state.questInstanceViewId=q.id;state.editCompletionId=null;state.resolutionStars=0;state.resolutionTime=null;state.resolutionDifficulty=null;
   save();navBack()
@@ -620,7 +620,7 @@ function scheduledOnDate(q,dateISO){
 function ensureRecurringOccurrences(){
   const today=todayISO();const templates=new Map();
   state.quests.filter(isRecurring).forEach(q=>{const sid=q.seriesId||q.id;q.seriesId=sid;if(!q.seriesStartDate)q.seriesStartDate=q.startDate||q.timeLimitDate||today;if(!q.occurrenceDate)q.occurrenceDate=q.timeLimitDate||q.startDate||today;if(!templates.has(sid)||q.occurrenceDate<templates.get(sid).occurrenceDate)templates.set(sid,q)});
-  templates.forEach((t,sid)=>{let d=new Date(t.seriesStartDate+'T12:00:00'),last=new Date(today+'T12:00:00');for(let guard=0;d<=last&&guard<730;guard++,d.setDate(d.getDate()+1)){const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;if(!scheduledOnDate(t,iso))continue;if(state.quests.some(q=>q.seriesId===sid&&q.occurrenceDate===iso))continue;state.quests.push({...t,id:freshQuestId(),rootQuestId:null,completed:false,earnedStars:0,completedAt:null,occurrenceDate:iso,startDate:iso,timeLimitDate:iso,seriesId:sid});}}
+  templates.forEach((t,sid)=>{let d=new Date(t.seriesStartDate+'T12:00:00'),last=new Date(today+'T12:00:00');for(let guard=0;d<=last&&guard<730;guard++,d.setDate(d.getDate()+1)){const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;if(!scheduledOnDate(t,iso))continue;if(state.quests.some(q=>q.seriesId===sid&&q.occurrenceDate===iso))continue;state.quests.push({...t,id:freshQuestId(),rootQuestId:null,completed:false,earnedStars:0,completedAt:null,resolvedMissed:false,autoClosed:false,timeRating:null,difficultyRating:null,rewardScore:0,occurrenceDate:iso,startDate:iso,timeLimitDate:iso,seriesId:sid});}}
   );save();
 }
 
@@ -661,7 +661,7 @@ function routineFolder(){
   ensureRecurringOccurrences();autoCloseExpiredRecurring();
   const sid=state.routineSeriesId,items=(recurringSeries().get(sid)||[]).slice().sort((a,b)=>(b.occurrenceDate||'').localeCompare(a.occurrenceDate||''));
   const title=items[0]?.title||'Recurring Quest';
-  return `<div class="screen"><h2>${esc(title)}</h2><p class="sub">Newest occurrence first. Missed occurrences automatically close at 0 stars after their deadline.</p>${items.map(q=>`<div class="card routine-row ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><div class="routine-date">${q.occurrenceDate===todayISO()?'Today · ':''}${esc(q.occurrenceDate||q.timeLimitDate||'')}</div><div class="sub small">${q.completed?((q.autoClosed||q.resolvedMissed)?'Missed · 0/'+q.stars+' stars':'Resolved · '+(q.earnedStars||0)+'/'+q.stars+' stars'):'Due today'}</div></div>`).join('')}</div>`;
+  return `<div class="screen"><h2>${esc(title)}</h2><p class="sub">Newest occurrence first. Missed occurrences automatically close at 0 stars after their deadline.</p>${items.map(q=>`<div class="card routine-row ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><div class="routine-date">${q.occurrenceDate===todayISO()?'Today · ':''}${esc(q.occurrenceDate||q.timeLimitDate||'')}</div><div class="sub small">${q.completed?((Number(q.earnedStars)||0)===0?'Missed · 0/'+q.stars+' stars':'Resolved · '+(q.earnedStars||0)+'/'+q.stars+' stars'):'Due today'}</div></div>`).join('')}</div>`;
 }
 
 function focusChoose(){
@@ -812,7 +812,7 @@ function submitResolution(){
       const rawScore=questRewardScore(incrementalStars,state.resolutionTime,state.resolutionDifficulty);
       const available=Math.max(0,lineageRewardCap(rec)-lineageRewardEarned(rec));
       const rewardScore=Math.min(rawScore,available);
-      rec.completed=true;rec.earnedStars=earned;rec.completedAt=new Date().toISOString();rec.timeRating=earned?state.resolutionTime:null;rec.difficultyRating=earned?state.resolutionDifficulty:null;rec.rewardScore=rewardScore;
+      rec.completed=true;rec.earnedStars=earned;rec.resolvedMissed=earned===0;rec.autoClosed=false;rec.completedAt=new Date().toISOString();rec.timeRating=earned?state.resolutionTime:null;rec.difficultyRating=earned?state.resolutionDifficulty:null;rec.rewardScore=rewardScore;
       addRewards(rewardScore);
       if(earned>0)registerStreakCompletion();
       if(rec.tutorialFree){state.requirements.freeQuestCompleted=true}
@@ -1119,7 +1119,7 @@ function recurringQuestLogOccurrences(filter=state.questTab||'all'){
 }
 function recurringQuestLogCard(q){
   const date=q.occurrenceDate||q.timeLimitDate||'';
-  const status=q.completed?((q.autoClosed||q.resolvedMissed)?'Missed · 0/'+q.stars+' stars':'Completed · '+(q.earnedStars||0)+'/'+q.stars+' stars'):'Active today';
+  const status=q.completed?((Number(q.earnedStars)||0)===0?'Missed · 0/'+q.stars+' stars':'Completed · '+(q.earnedStars||0)+'/'+q.stars+' stars'):'Active today';
   return `<div class="card quest-card ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><div class="between"><strong>${esc(q.title)}</strong><span class="folder-meta">Recurring</span></div><div class="sub small">${esc(questHierarchyLabel(q))}</div><div class="sub small">${esc(status)}${date?' · '+esc(date):''}</div></div>`;
 }
 function questActivityTime(q){return new Date(q.completedAt||q.updatedAt||q.createdAt||0).getTime()||0}
@@ -1504,7 +1504,7 @@ function openBulletinBoard(){state.bulletinPanel=state.bulletinPanel||'announcem
 function addAnnouncement({kind='system',title='Announcement',body='',questId=null}={}){state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind,title,body,questId,createdAt:new Date().toISOString(),read:false,archived:false});save()}
 function ensureMissedRecurringAnnouncements(){
   const groups={};state.quests.filter(q=>isRecurring(q)&&q.occurrenceDate).forEach(q=>{const sid=q.seriesId||q.id;(groups[sid]??=[]).push(q)});
-  Object.entries(groups).forEach(([sid,arr])=>{arr.sort((a,b)=>(a.occurrenceDate||'').localeCompare(b.occurrenceDate||''));let run=0,last=null;for(const q of arr){const missed=!!q.completed&&(q.autoClosed||q.resolvedMissed||(q.earnedStars||0)===0);run=missed?run+1:0;if(run===3)last=q}if(last&&!state.announcements.some(a=>a.missSeriesId===sid&&a.missThreshold===3)){state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'system',title:'Quest Pattern Noticed',body:`You've missed ${last.title} for the last three scheduled occurrences.`,questId:last.id,missSeriesId:sid,missThreshold:3,createdAt:new Date().toISOString(),read:false,archived:false})}});save();
+  Object.entries(groups).forEach(([sid,arr])=>{arr.sort((a,b)=>(a.occurrenceDate||'').localeCompare(b.occurrenceDate||''));let run=0,last=null;for(const q of arr){const missed=!!q.completed&&((q.earnedStars||0)===0);run=missed?run+1:0;if(run===3)last=q}if(last&&!state.announcements.some(a=>a.missSeriesId===sid&&a.missThreshold===3)){state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'system',title:'Quest Pattern Noticed',body:`You've missed ${last.title} for the last three scheduled occurrences.`,questId:last.id,missSeriesId:sid,missThreshold:3,createdAt:new Date().toISOString(),read:false,archived:false})}});save();
 }
 function bulletinPapers(kind){return state.announcements.filter(a=>a.kind===kind&&!a.archived)}
 function paperStyle(i){const pos=[[7,7,-4],[40,9,3],[18,34,2],[52,38,-3],[5,61,4],[38,65,-2]];const p=pos[i%pos.length];return `left:${p[0]}%;top:${p[1]}%;transform:rotate(${p[2]}deg);z-index:${i+1}`}
