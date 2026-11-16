@@ -135,6 +135,14 @@ textarea{min-height:86px}
 .sticky-actions .btn{display:block!important;width:100%!important;margin-left:auto!important;margin-right:auto!important}
 .screen.with-sticky{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
 </style>
+<style id="bulletin-v4w14">
+.board-tools{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.board-tools .btn{flex:1;min-width:110px}
+.cork-spread{min-height:450px;max-height:65vh;overflow-y:auto;padding:18px 10px 65px}
+.cork-notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:24px 12px;align-items:start;justify-items:center}
+.cork-spread .paper-note{position:relative;top:auto;left:auto;width:min(112px,100%);height:132px;z-index:auto;flex:none}
+.add-note-spread{position:sticky;bottom:5px;left:5px;width:auto!important;margin-top:18px;z-index:3}
+.board-folder-list{max-height:55vh;overflow-y:auto}.board-folder-row{display:flex;align-items:center;gap:12px;background:#f6eed8;color:#302b24;border-radius:8px;padding:12px;margin:8px 0}.board-folder-row input{width:22px;height:22px;flex:none}.board-folder-preview{flex:1;min-width:0;cursor:pointer}.board-folder-preview .sub{color:#60594e}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -179,6 +187,7 @@ state.trainingHistory=Array.isArray(state.trainingHistory)?state.trainingHistory
 state.trainingOptionsOpen=!!state.trainingOptionsOpen;
 state.streak=Object.assign({count:0,lastQualifyingDate:null,lastGraceDate:null},state.streak||{});
 state.announcements=Array.isArray(state.announcements)?state.announcements:[];state.bulletinPanel=state.bulletinPanel||'announcements';
+state.announcementKeys=state.announcementKeys||{};state.announcements.forEach(a=>{if(a.triggerKey)state.announcementKeys[a.triggerKey]=true;if(a.missSeriesId)state.announcementKeys['miss3:'+a.missSeriesId]=true});state.boardReviewTab=state.boardReviewTab||'review';state.boardSelection=[];
 state.quests.forEach(q=>{if(!q.priority)q.priority='Normal'});
 if(state.placedCornerstone&&state.placedCornerstone.hex!=null&&!state.placedCornerstones.length)state.placedCornerstones=[state.placedCornerstone];
 state.helpSeen=Object.assign({chapter:false},state.helpSeen||{});
@@ -722,15 +731,21 @@ function extendQuest(){
   </div>`;
 }
 function saveExtendedQuest(){
-  const q=getQuest(state.extendQuestId);if(!q)return;
-  const d=document.getElementById('extendDate')?.value||'';
-  const tm=document.getElementById('extendTime')?.value||'';
-  if(!d){alert('Choose a new due date.');return}
-  q.timeLimitDate=d;q.timeLimitTime=tm;
-  state.extendQuestId=null;
-  state.currentQuest={kind:'quest',...q};
-  save();go('questDetail');
+ const q=getQuest(state.extendQuestId);if(!q)return;
+ const d=document.getElementById('extendDate')?.value||'';
+ const tm=document.getElementById('extendTime')?.value||'';
+ if(!d){alert('Choose a new due date.');return}
+ if(d===q.timeLimitDate&&tm===(q.timeLimitTime||'')){alert('Choose a different deadline.');return}
+ const count=(q.extensionCount||0)+1;
+ if(count===2&&!state.announcementKeys['extension2:'+ (q.seriesId||q.id)]){
+  state.pendingExtension={id:q.id,date:d,time:tm};save();go('extensionReview');return;
+ }
+ applyQuestExtension(q,d,tm);
 }
+function applyQuestExtension(q,d,tm){q.timeLimitDate=d;q.timeLimitTime=tm;q.extensionCount=(q.extensionCount||0)+1;state.extendQuestId=null;state.pendingExtension=null;state.currentQuest={kind:'quest',...q};save();go('questDetail')}
+function extensionReview(){const p=state.pendingExtension,q=p&&getQuest(p.id);if(!q)return extendQuest();return `<div class="screen"><h2>📌 Bulletin Board</h2><div class="paper-detail"><h2>Time to Reassess?</h2><p>You've extended <strong>${esc(q.title)}</strong> twice. Consider breaking the Quest into smaller steps, choosing a more realistic deadline, or continuing as planned.</p><p>This reminder will only appear once for this Quest.</p></div><button class="btn primary" onclick="confirmSecondExtension()">Extend Anyway</button><button class="btn" onclick="state.pendingExtension=null;go('extendQuest')">Reconsider Deadline</button><button class="btn ghost" onclick="state.pendingExtension=null;go('questDetail')">Cancel</button></div>`}
+function confirmSecondExtension(){const p=state.pendingExtension,q=p&&getQuest(p.id);if(!q)return;addAnnouncement({title:'Time to Reassess?',body:`You've extended ${q.title} twice. Consider whether to break the Quest into smaller steps or adjust the plan.`,questId:q.id,triggerKey:'extension2:'+(q.seriesId||q.id)});applyQuestExtension(q,p.date,p.time)}
+
 function setQuestInstance(id){
   const q=getQuest(id);if(!q)return;
   state.questInstanceViewId=id;
@@ -1501,31 +1516,48 @@ function updateChapterProgress(subId){
 
 
 function openBulletinBoard(){state.bulletinPanel=state.bulletinPanel||'announcements';save();go('bulletinBoard')}
-function addAnnouncement({kind='system',title='Announcement',body='',questId=null}={}){state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind,title,body,questId,createdAt:new Date().toISOString(),read:false,archived:false});save()}
-function ensureMissedRecurringAnnouncements(){
-  const groups={};state.quests.filter(q=>isRecurring(q)&&q.occurrenceDate).forEach(q=>{const sid=q.seriesId||q.id;(groups[sid]??=[]).push(q)});
-  Object.entries(groups).forEach(([sid,arr])=>{arr.sort((a,b)=>(a.occurrenceDate||'').localeCompare(b.occurrenceDate||''));let run=0,last=null;for(const q of arr){const missed=!!q.completed&&((q.earnedStars||0)===0);run=missed?run+1:0;if(run===3)last=q}if(last&&!state.announcements.some(a=>a.missSeriesId===sid&&a.missThreshold===3)){state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'system',title:'Quest Pattern Noticed',body:`You've missed ${last.title} for the last three scheduled occurrences.`,questId:last.id,missSeriesId:sid,missThreshold:3,createdAt:new Date().toISOString(),read:false,archived:false})}});save();
+function boardKind(){return state.bulletinPanel==='notes'?'personal':'system'}
+function addAnnouncement({kind='system',title='Announcement',body='',questId=null,triggerKey=null}={}){
+ if(triggerKey&&(state.announcementKeys[triggerKey]||state.announcements.some(a=>a.triggerKey===triggerKey)))return;
+ state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind,title,body,questId,triggerKey,createdAt:new Date().toISOString(),read:false,archived:false,placement:'board'});
+ if(triggerKey)state.announcementKeys[triggerKey]=true;save();
 }
-function bulletinPapers(kind){return state.announcements.filter(a=>a.kind===kind&&!a.archived)}
-function paperStyle(i){const pos=[[7,7,-4],[40,9,3],[18,34,2],[52,38,-3],[5,61,4],[38,65,-2]];const p=pos[i%pos.length];return `left:${p[0]}%;top:${p[1]}%;transform:rotate(${p[2]}deg);z-index:${i+1}`}
+function ensureMissedRecurringAnnouncements(){
+ const groups={};state.quests.filter(q=>isRecurring(q)&&q.occurrenceDate).forEach(q=>{const sid=q.seriesId||q.id;(groups[sid]??=[]).push(q)});
+ Object.entries(groups).forEach(([sid,arr])=>{arr.sort((a,b)=>(a.occurrenceDate||'').localeCompare(b.occurrenceDate||''));let run=0,last=null;for(const q of arr){const missed=!!q.completed&&((q.earnedStars||0)===0);run=missed?run+1:0;if(run===3)last=q}const key='miss3:'+sid;if(last&&!state.announcementKeys[key]&&!state.announcements.some(a=>a.missSeriesId===sid&&a.missThreshold===3)){state.announcements.push({id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'system',title:'Quest Pattern Noticed',body:`You've missed ${last.title} for the last three scheduled occurrences.`,questId:last.id,missSeriesId:sid,missThreshold:3,triggerKey:key,createdAt:new Date().toISOString(),read:false,archived:false,placement:'board'});state.announcementKeys[key]=true}});save();
+}
+function paperPlacement(a){return a.placement||(a.archived?'archive':'board')}
+function bulletinPapers(kind){return state.announcements.filter(a=>a.kind===kind&&paperPlacement(a)==='board')}
 function openAnnouncement(id){const a=state.announcements.find(x=>x.id===id);if(!a)return;a.read=true;state.currentAnnouncementId=id;save();go('announcementDetail')}
 function setBulletinPanel(panel){state.bulletinPanel=panel;save();render()}
 let bulletinTouchX=null;function bulletinTouchStart(e){bulletinTouchX=e.touches?.[0]?.clientX??null}function bulletinTouchEnd(e){if(bulletinTouchX==null)return;const dx=(e.changedTouches?.[0]?.clientX??bulletinTouchX)-bulletinTouchX;bulletinTouchX=null;if(Math.abs(dx)<45)return;setBulletinPanel(dx<0?'notes':'announcements')}
-function bulletinBoard(){ensureMissedRecurringAnnouncements();const kind=state.bulletinPanel==='notes'?'personal':'system',papers=bulletinPapers(kind),title=kind==='system'?'ANNOUNCEMENTS':'NOTES TO SELF';return `<div class="screen"><h2>Bulletin Board</h2><div class="bulletin-shell" ontouchstart="bulletinTouchStart(event)" ontouchend="bulletinTouchEnd(event)"><div class="bulletin-header">${title}</div><div class="cork">${papers.map((a,i)=>`<div class="paper-note ${a.read?'':'unread'}" style="${paperStyle(i)}" onclick="openAnnouncement('${a.id}')"><span class="paper-pin">●</span><div class="scribble">━━━━<br>━━━━━━<br>━━━<br>━━━━━</div>${a.imageData?'<span class="paper-photo-mark">▧</span>':''}</div>`).join('')}${kind==='personal'?`<button class="btn add-note-board" style="width:auto" onclick="createPersonalNote()">＋ Note</button>`:''}<div class="archive-box" onclick="go('announcementArchive')">ARCHIVE</div></div><div class="board-dots">${kind==='system'?'● ○':'○ ●'}</div></div><div class="sub small center">Swipe left/right to switch panels.</div><button class="btn ghost" onclick="navHome()">← Back to Settlement</button></div>`}
+function bulletinBoard(){ensureMissedRecurringAnnouncements();const kind=boardKind(),papers=bulletinPapers(kind),title=kind==='system'?'ANNOUNCEMENTS':'NOTES TO SELF';const reviewCount=state.announcements.filter(a=>a.kind===kind&&paperPlacement(a)==='review').length;
+ return `<div class="screen"><h2>Bulletin Board</h2><div class="board-tools"><button class="btn" onclick="clearBulletinBoard()">Clear Board</button><button class="btn" onclick="openBoardFolder()">📁 Needs Review${reviewCount?' ('+reviewCount+')':''}</button></div><div class="bulletin-shell" ontouchstart="bulletinTouchStart(event)" ontouchend="bulletinTouchEnd(event)"><div class="bulletin-header">${title}</div><div class="cork cork-spread"><div class="cork-notes">${papers.map((a,i)=>`<div class="paper-note ${a.read?'':'unread'}" style="transform:rotate(${[-3,2,-2,4,1,-4][i%6]}deg)" onclick="openAnnouncement('${a.id}')"><span class="paper-pin">●</span><div class="scribble">━━━━<br>━━━━━━<br>━━━<br>━━━━━</div>${a.imageData?'<span class="paper-photo-mark">▧</span>':''}</div>`).join('')}</div>${kind==='personal'?`<button class="btn add-note-spread" onclick="createPersonalNote()">＋ Note</button>`:''}</div><div class="board-dots">${kind==='system'?'● ○':'○ ●'}</div></div><div class="sub small center">Swipe left/right to switch panels. Papers spread across the board; scroll when full.</div><button class="btn ghost" onclick="navHome()">← Back to Settlement</button></div>`}
+function clearBulletinBoard(){const kind=boardKind();state.announcements.forEach(a=>{if(a.kind===kind&&paperPlacement(a)==='board'){a.placement='review';a.archived=false}});state.boardReviewTab='review';state.boardSelection=[];save();go('boardFolder')}
+function openBoardFolder(){state.boardSelection=[];state.boardReviewTab='review';save();go('boardFolder')}
+function setBoardReviewTab(tab){state.boardReviewTab=tab;state.boardSelection=[];save();render()}
+function toggleBoardSelection(id){const i=state.boardSelection.indexOf(id);if(i<0)state.boardSelection.push(id);else state.boardSelection.splice(i,1);render()}
+function selectAllBoard(){const kind=boardKind(),tab=state.boardReviewTab;state.boardSelection=state.announcements.filter(a=>a.kind===kind&&paperPlacement(a)===tab).map(a=>a.id);render()}
+function boardBulk(action){const ids=new Set(state.boardSelection);if(!ids.size)return;if(action==='trash'&&!confirm(`Trash ${ids.size} selected paper(s)?`))return;
+ if(action==='trash')state.announcements=state.announcements.filter(a=>!ids.has(a.id));else state.announcements.forEach(a=>{if(ids.has(a.id)){a.placement=action==='board'?'board':'archive';a.archived=action==='archive'}});
+ state.boardSelection=[];save();render();}
+function boardFolder(){const kind=boardKind(),tab=state.boardReviewTab,arr=state.announcements.filter(a=>a.kind===kind&&paperPlacement(a)===tab).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));const count=state.boardSelection.length;
+ return `<div class="screen"><h2>📁 ${kind==='system'?'Announcements':'Notes to Self'}</h2><div class="board-tools"><button class="btn ${tab==='review'?'primary':''}" onclick="setBoardReviewTab('review')">Needs Review</button><button class="btn ${tab==='archive'?'primary':''}" onclick="setBoardReviewTab('archive')">Archive</button></div><div class="board-tools"><button class="btn ghost" onclick="selectAllBoard()">Select All</button><button class="btn ghost" onclick="state.boardSelection=[];render()">Deselect All</button></div><div class="board-folder-list">${arr.length?arr.map(a=>`<div class="board-folder-row"><input type="checkbox" aria-label="Select ${esc(a.title)}" ${state.boardSelection.includes(a.id)?'checked':''} onchange="toggleBoardSelection('${a.id}')"><div class="board-folder-preview" onclick="openAnnouncement('${a.id}')"><strong>${esc(a.title)}</strong><div class="sub small">${esc((a.body||'').slice(0,110))}${a.imageData?' 📷':''}</div></div></div>`).join(''):'<div class="card sub">No papers here.</div>'}</div>${count?`<div class="card"><strong>${count} selected</strong><button class="btn" onclick="boardBulk('board')">Place Back on Board</button>${tab==='review'?`<button class="btn" onclick="boardBulk('archive')">Archive</button>`:''}<button class="btn danger" onclick="boardBulk('trash')">Trash</button></div>`:''}<button class="btn ghost" onclick="go('bulletinBoard')">Back to Corkboard</button></div>`}
 function createPersonalNote(){state.noteDraftImage=null;go('personalNoteCreate')}
 function personalNoteCreate(){return `<div class="screen"><h2>New Note to Self</h2><div class="card"><div class="field"><label>Title</label><input id="noteTitle" placeholder="Note title"></div><div class="field"><label>Note (Optional)</label><textarea id="noteBody" placeholder="Write something to remember..."></textarea></div><div class="field"><label>Picture or Screenshot (Optional)</label><input id="noteImage" type="file" accept="image/*" onchange="previewNoteImage(event)"><img id="noteImagePreview" class="note-image-preview" alt="Attachment preview"></div></div><button class="btn primary" onclick="savePersonalNote()">Pin Note</button><button class="btn ghost" onclick="state.noteDraftImage=null;go('bulletinBoard')">Cancel</button></div>`}
 function previewNoteImage(e){const f=e.target.files?.[0];if(!f){state.noteDraftImage=null;return}if(!f.type.startsWith('image/')){alert('Choose an image file.');e.target.value='';return}const r=new FileReader();r.onload=()=>{state.noteDraftImage=r.result;const img=document.getElementById('noteImagePreview');if(img){img.src=r.result;img.style.display='block'}};r.readAsDataURL(f)}
-function savePersonalNote(){const title=document.getElementById('noteTitle')?.value.trim()||'',body=document.getElementById('noteBody')?.value.trim()||'';if(!title&&!body&&!state.noteDraftImage){alert('Add a title, note, or image.');return}const a={id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'personal',title:title||'Note to Self',body,imageData:state.noteDraftImage||null,createdAt:new Date().toISOString(),read:false,archived:false};state.announcements.push(a);state.noteDraftImage=null;state.bulletinPanel='notes';save();go('bulletinBoard')}
-function archiveAnnouncement(id){const a=state.announcements.find(x=>x.id===id);if(!a)return;a.archived=true;save();go('bulletinBoard')}
-function discardAnnouncement(id){if(!confirm('Discard this announcement? This permanently removes it.'))return;state.announcements=state.announcements.filter(x=>x.id!==id);state.currentAnnouncementId=null;state.screen='bulletinBoard';save();render()}
-function announcementDetail(){const a=state.announcements.find(x=>x.id===state.currentAnnouncementId);if(!a)return bulletinBoard();return `<div class="screen"><div class="paper-detail"><h2>${esc(a.title)}</h2><p>${esc(a.body)}</p>${a.imageData?`<img src="${a.imageData}" alt="Attached image">`:''}${a.questId?`<button class="btn" onclick="openLoggedQuest('${a.questId}',false)">View Quest</button>`:''}${a.kind==='personal'?`<button class="btn" onclick="alert('Turn into Quest will open the universal Quest creator in a later pass.')">Turn into Quest</button>`:''}</div><button class="btn" onclick="archiveAnnouncement('${a.id}')">Archive</button><button class="btn danger" onclick="discardAnnouncement('${a.id}')">Discard</button><button class="btn ghost" onclick="go('bulletinBoard')">Back to Bulletin Board</button></div>`}
-function announcementArchive(){const arr=state.announcements.filter(a=>a.archived).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));return `<div class="screen archive-list"><h2>Archive</h2>${arr.length?arr.map(a=>`<div class="card" onclick="state.currentAnnouncementId='${a.id}';save();go('announcementDetail')"><strong>${esc(a.title)}</strong><div class="sub small">${a.kind==='system'?'Announcement':'Note to Self'} · ${new Date(a.createdAt).toLocaleDateString()}</div></div>`).join(''):'<div class="card sub">Nothing archived yet.</div>'}<button class="btn ghost" onclick="go('bulletinBoard')">Back to Bulletin Board</button></div>`}
+function savePersonalNote(){const title=document.getElementById('noteTitle')?.value.trim()||'',body=document.getElementById('noteBody')?.value.trim()||'';if(!title&&!body&&!state.noteDraftImage){alert('Add a title, note, or image.');return}const a={id:'a-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),kind:'personal',title:title||'Note to Self',body,imageData:state.noteDraftImage||null,createdAt:new Date().toISOString(),read:false,archived:false,placement:'board'};state.announcements.push(a);state.noteDraftImage=null;state.bulletinPanel='notes';save();go('bulletinBoard')}
+function movePaper(id,placement){const a=state.announcements.find(x=>x.id===id);if(!a)return;a.placement=placement;a.archived=placement==='archive';save();go('boardFolder')}
+function archiveAnnouncement(id){movePaper(id,'archive')}
+function discardAnnouncement(id){if(!confirm('Trash this paper?'))return;state.announcements=state.announcements.filter(x=>x.id!==id);state.currentAnnouncementId=null;save();go('boardFolder')}
+function announcementDetail(){const a=state.announcements.find(x=>x.id===state.currentAnnouncementId);if(!a)return bulletinBoard();return `<div class="screen"><div class="paper-detail"><h2>${esc(a.title)}</h2><p>${esc(a.body)}</p>${a.imageData?`<img src="${a.imageData}" alt="Attached image">`:''}${a.questId?`<button class="btn" onclick="openLoggedQuest('${a.questId}',false)">View Quest</button>`:''}${a.kind==='personal'?`<button class="btn" onclick="alert('Turn into Quest will open the universal Quest creator in a later pass.')">Turn into Quest</button>`:''}</div><button class="btn" onclick="movePaper('${a.id}','board')">Place Back on Board</button><button class="btn" onclick="archiveAnnouncement('${a.id}')">Archive</button><button class="btn danger" onclick="discardAnnouncement('${a.id}')">Trash</button><button class="btn ghost" onclick="go('${paperPlacement(a)==='board'?'bulletinBoard':'boardFolder'}')">Back</button></div>`}
+function announcementArchive(){state.boardReviewTab='archive';return boardFolder()}
 
 function menu(){return `<div class="screen"><h2>Menu</h2><div class="card"><button class="btn" onclick="go('home')">Return to Settlement</button><button class="btn ghost" onclick="if(confirm('Reset all prototype progress and start over?'))reset()">Reset Prototype / Start Over</button></div></div>`}
 
 function render(){
   ensureMissedRecurringAnnouncements();
-  const map={character,confirmCharacter,arrival,home,questDetail,resolve,reward,editCompletion,createMenu,createQuestMenu,createBuildingMenu,placeBuilding,trainingGrounds,bulletinBoard,announcementDetail,announcementArchive,personalNoteCreate,hierarchyDetail,createQuest,questList,characterProfile,cornerstonePick,placeCornerstone,cornerstoneLanding,cornerstoneCreateMenu,createChapter,createSubQuest,createChildQuest,focusView,focusChoose,dueList,routineFolder,completedQuestFolder,extendQuest,menu};
+  const map={character,confirmCharacter,arrival,home,questDetail,resolve,reward,editCompletion,createMenu,createQuestMenu,createBuildingMenu,placeBuilding,trainingGrounds,bulletinBoard,boardFolder,announcementDetail,announcementArchive,personalNoteCreate,hierarchyDetail,createQuest,questList,characterProfile,cornerstonePick,placeCornerstone,cornerstoneLanding,cornerstoneCreateMenu,createChapter,createSubQuest,createChildQuest,focusView,focusChoose,dueList,routineFolder,completedQuestFolder,extendQuest,extensionReview,menu};
   const page=(map[state.screen]||home)();
   app().innerHTML=page+trainingIndicator()+((state.screen==='arrival'||state.screen==='character'||state.screen==='confirmCharacter')?'':persistentNav());startTrainingTicker();
 }
