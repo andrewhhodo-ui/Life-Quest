@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Quest: Life Builder — v4W.12</title>
+<title>Quest: Life Builder — v4W.13</title>
 <style>
 :root{
   --bg:#0d1218;--panel:#18202a;--panel2:#222d39;--text:#eef3f7;--muted:#93a4b8;
@@ -159,7 +159,14 @@ textarea{min-height:86px}
 .lb-complete{margin-top:15px;border-top:1px solid var(--line);padding-top:12px}.lb-complete input{padding:0;height:42px;accent-color:var(--accent)}.lb-complete input:disabled{opacity:.4}.lb-overdue{color:#efc978;font-size:12px;font-weight:750}.lb-review-link{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);max-width:95%;z-index:100;cursor:pointer;background:#3c3020;color:#f3d788;border:1px solid #a87b3f;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:750}.lb-review-link.urgent{background:#654918;border-color:#e2aa58}.lb-review-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lb-review-actions .btn{font-size:13px;padding:8px;margin:0}
 .lb-reconcile-overlay{position:fixed;inset:0;background:#000a;z-index:15000;display:grid;place-items:center;padding:18px}.lb-reconcile-card{width:min(100%,390px);max-height:80vh;overflow:auto;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 44px #0008}
 </style>
-</head>
+<style>
+.lb-batch{padding:10px;border:1px solid var(--line);border-radius:10px}
+.lb-check{display:flex!important;align-items:center;gap:8px;margin:8px 0}
+.lb-check input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+.lb-nested{margin-top:16px}.lb-nested .card{margin:8px 0}
+.lb-nested .lb-nested-head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.lb-nested .lb-nested-head .btn{width:auto;margin:0}
+</style></head>
 <body>
 <div id="app"></div>
 <script>
@@ -193,6 +200,8 @@ const DEFAULT={
 const isNewSave=localStorage.getItem(SAVE_KEY)===null;
 const raw=localStorage.getItem(SAVE_KEY)??localStorage.getItem(LEGACY_SAVE_KEY);
 let state=raw?Object.assign({},DEFAULT,JSON.parse(raw)):{...DEFAULT};
+if(raw&&!state.hierarchyPatchVersion){try{if(!localStorage.getItem(SAVE_KEY+'_before_v4w13'))localStorage.setItem(SAVE_KEY+'_before_v4w13',raw)}catch(e){console.warn('Could not retain a local pre-upgrade backup',e)}}
+state.hierarchyPatchVersion=1;
 state.quests=Array.isArray(state.quests)?state.quests:[];
 state.tutorialQuests=Array.isArray(state.tutorialQuests)?state.tutorialQuests:[];
 state.chapterQuests=Array.isArray(state.chapterQuests)?state.chapterQuests:[];
@@ -286,7 +295,7 @@ function persistentNav(){
 function renderDirect(html){
   app().innerHTML=html+trainingIndicator()+((state.screen==='arrival'||state.screen==='character'||state.screen==='confirmCharacter')?'':persistentNav())+streakGracePrompt()+streakCelebration();startTrainingTicker();
 }
-function reset(){state=JSON.parse(JSON.stringify(DEFAULT));state.screen='home';state.character={name:'Player',look:'Adventurer'};state.xp=60;state.level=5;state.cornerstoneUnlocked=state.innerRingUnlocked=state.outerRingUnlocked=true;state.requirements=Object.fromEntries(Object.keys(DEFAULT.requirements).map(k=>[k,true]));save();render()}
+function reset(){if(!preserveBeforeReplacement())return;state=JSON.parse(JSON.stringify(DEFAULT));state.hierarchyPatchVersion=1;state.screen='home';state.character={name:'Player',look:'Adventurer'};state.xp=60;state.level=5;state.cornerstoneUnlocked=state.innerRingUnlocked=state.outerRingUnlocked=true;state.requirements=Object.fromEntries(Object.keys(DEFAULT.requirements).map(k=>[k,true]));save();render()}
 function app(){return document.getElementById('app')}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -350,16 +359,16 @@ function addTutorial(id,title,stars,description,requirementKey){
 function syncTutorial(){
   addTutorial('t1','Complete Your First Quest',1,'Learn how the completion survey works.','characterCreated');
   const t1=getTutorial('t1');
-  if(t1?.completed) addTutorial('t2','Create and Complete a Free Quest',2,'Create your own 1-star Free Quest, complete it, then return here. Hint: Check your Quest Log for active Quests.','freeQuestCompleted');
+  if(t1?.completed) addTutorial('t2','Create and Complete a Side Quest',2,'Create your own 1-star Side Quest, complete it, then return here. Hint: Check your Quest Log for active Quests.','freeQuestCompleted');
   if(state.level>=3){
     addTutorial('t3a','Check Your Quest Log',1,'Open your Quest Log, then return here.','questLogChecked');
     addTutorial('t3b','Check Your Character Profile',1,'Open your Character Profile, then return here.','characterChecked');
     addTutorial('t3c','Place Your First Cornerstone',1,'Use the + Create menu to choose and place a Cornerstone, then return here.','cornerstonePlaced');
   }
   if(state.requirements.cornerstonePlaced) addTutorial('t4','Create Your First Chapter Quest',1,'Tap your Cornerstone, then use Create Quest to make a Chapter Quest and choose its Archetype.','chapterCreated');
-  if(state.requirements.chapterCreated) addTutorial('t5','Create Your First Sub-Quest',1,'Create a Sub-Quest inside your Chapter Quest, then return here.','subQuestCreated');
-  if(state.requirements.subQuestCreated) addTutorial('t6','Create an Active Quest',1,'Create an Active Quest inside your Sub-Quest, then return here.','childQuestCreated');
-  if(state.requirements.childQuestCreated) addTutorial('t7','Complete Your Active Quest',1,'Complete the Active Quest inside your Sub-Quest, then return here.','childQuestCompleted');
+  if(state.requirements.chapterCreated) addTutorial('t5','Create Your First Campaign',1,'Create a Campaign inside your Chapter Quest, then return here.','subQuestCreated');
+  if(state.requirements.subQuestCreated) addTutorial('t6','Create an Active Quest',1,'Create an Active Quest inside your Campaign, then return here.','childQuestCreated');
+  if(state.requirements.childQuestCreated) addTutorial('t7','Complete Your Active Quest',1,'Complete the Active Quest inside your Campaign, then return here.','childQuestCompleted');
   if(state.requirements.childQuestCompleted) addTutorial('t8','Choose Your Focus Quest',1,'Choose the Chapter Quest that matters most to you right now. Your Focus Bubble will use it to show only a few manageable next steps.','focusSelected');
   save();
 }
@@ -411,7 +420,7 @@ function questLineageHistory(q){
   return state.quests.filter(x=>(x.rootQuestId||x.id)===root.id).sort((a,b)=>new Date(a.createdAt||0)-new Date(b.createdAt||0));
 }
 function beginEditCompletion(id){
-  const q=getQuest(id);if(!q||!q.completed||parentArchived(q))return;if(getSub(q.parentSubQuestId)?.construction?.confirmed){alert('Reopen the Sub-Quest before correcting an earned star.');return;}
+  const q=getQuest(id);if(!q||!q.completed||parentArchived(q)||isOrganizer(q)||hasRecordedWork(q))return;if(getSub(q.parentSubQuestId)?.construction?.confirmed){alert('Reopen the Campaign before correcting an earned star.');return;}
   state.editCompletionId=id;state.resolutionStars=q.earnedStars||0;state.resolutionTime=q.timeRating||null;state.resolutionDifficulty=q.difficultyRating||null;save();go('editCompletion')
 }
 function editCompletion(){
@@ -431,7 +440,7 @@ function editCompletion(){
 }
 function setEditCompletionStars(n){state.resolutionStars=state.resolutionStars===n?0:n;save();render()}
 function saveEditCompletion(){
-  const q=getQuest(state.editCompletionId);if(!q||parentArchived(q)||getSub(q.parentSubQuestId)?.construction?.confirmed)return;
+  const q=getQuest(state.editCompletionId);if(!q||parentArchived(q)||isOrganizer(q)||hasRecordedWork(q)||getSub(q.parentSubQuestId)?.construction?.confirmed)return;
   const newStars=Math.min(state.resolutionStars,q.stars||state.resolutionStars);
   if(newStars>0&&(!state.resolutionTime||!state.resolutionDifficulty)){alert('Choose Time and Difficulty.');return}
   const later=lineageInstances(q).slice(lineageInstances(q).findIndex(x=>x.id===q.id)+1);
@@ -477,7 +486,7 @@ function folderBack(){
   if(f.kind==='sub'){const sub=state.subQuests.find(x=>x.id===f.id);state.questLogFolder={kind:'chapter',id:sub?.chapterId||null}}
   else if(f.kind==='chapter'){const ch=state.chapterQuests.find(x=>x.id===f.id);state.questLogFolder={kind:'cornerstone',id:ch?.cornerstone||null}}
   else if(f.kind==='cornerstone')state.questLogFolder={kind:'cornerstones'};
-  else if(f.kind==='freeSub')state.questLogFolder={kind:'free'};
+  else if(f.kind==='freeSub')state.questLogFolder=null;
   else state.questLogFolder=null;
   save();render()
 }
@@ -733,7 +742,7 @@ function logicalQuestLabel(q){
 }
 function openExtendTimeLimit(id){
   const q=getQuest(id);if(!q)return;
-  state.extendQuestId=id;save();go('extendQuest');
+  if(state.screen!=='reconciliation'&&state.screen!=='extendQuest'&&state.screen!=='extensionReview')state.extensionReturn=null;state.extendQuestId=id;save();go('extendQuest');
 }
 function extendQuest(){
   const q=getQuest(state.extendQuestId);if(!q)return home();
@@ -746,7 +755,7 @@ function extendQuest(){
       <div class="sub small">Leave time blank for end of day.</div>
     </div>
     <button class="btn primary" onclick="saveExtendedQuest()">Save New Due Date</button>
-    <button class="btn ghost" onclick="state.extendQuestId=null;save();go('questDetail')">Back</button>
+    <button class="btn ghost" onclick="cancelQuestExtension()">Back</button>
   </div>`;
 }
 function saveExtendedQuest(){
@@ -761,8 +770,8 @@ function saveExtendedQuest(){
  }
  applyQuestExtension(q,d,tm);
 }
-function applyQuestExtension(q,d,tm){q.timeLimitDate=d;q.timeLimitTime=tm;q.noDeadline=false;q.extensionCount=(q.extensionCount||0)+1;state.extendQuestId=null;state.pendingExtension=null;state.currentQuest={kind:'quest',...q};save();go('questDetail')}
-function extensionReview(){const p=state.pendingExtension,q=p&&getQuest(p.id);if(!q)return extendQuest();return `<div class="screen"><h2>📌 Bulletin Board</h2><div class="paper-detail"><h2>Time to Reassess?</h2><p>You've extended <strong>${esc(q.title)}</strong> twice. Consider breaking the Quest into smaller steps, choosing a more realistic deadline, or continuing as planned.</p><p>This reminder will only appear once for this Quest.</p></div><button class="btn primary" onclick="confirmSecondExtension()">Extend Anyway</button><button class="btn" onclick="state.pendingExtension=null;go('extendQuest')">Reconsider Deadline</button><button class="btn ghost" onclick="state.pendingExtension=null;go('questDetail')">Cancel</button></div>`}
+function applyQuestExtension(q,d,tm){q.timeLimitDate=d;q.timeLimitTime=tm;q.noDeadline=false;q.extensionCount=(q.extensionCount||0)+1;state.extendQuestId=null;state.pendingExtension=null;state.currentQuest={kind:'quest',...q};const back=state.extensionReturn==='reconciliation';state.extensionReturn=null;save();if(back){state.screen='reconciliation';state.navHistory=(state.navHistory||[]).filter(h=>!['reconciliation','extendQuest','extensionReview'].includes(h.screen));if(overdueData().items.length)render();else navBack();}else go('questDetail')}
+function extensionReview(){const p=state.pendingExtension,q=p&&getQuest(p.id);if(!q)return extendQuest();return `<div class="screen"><h2>📌 Bulletin Board</h2><div class="paper-detail"><h2>Time to Reassess?</h2><p>You've extended <strong>${esc(q.title)}</strong> twice. Consider breaking the Quest into smaller steps, choosing a more realistic deadline, or continuing as planned.</p><p>This reminder will only appear once for this Quest.</p></div><button class="btn primary" onclick="confirmSecondExtension()">Extend Anyway</button><button class="btn" onclick="state.pendingExtension=null;editFromExtension('${q.id}')">Edit Quest</button>${q.parentSubQuestId&&!parentActive(q)&&!isRecurring(q)?`<button class="btn" onclick="state.pendingExtension=null;openCreateNestedQuest('${q.id}')">Break Down into Sub-Quests</button>`:''}<button class="btn" onclick="state.pendingExtension=null;go('extendQuest')">Reconsider Deadline</button><button class="btn ghost" onclick="state.pendingExtension=null;go('questDetail')">Cancel</button></div>`}
 function confirmSecondExtension(){const p=state.pendingExtension,q=p&&getQuest(p.id);if(!q)return;addAnnouncement({title:'Time to Reassess?',body:`You've extended ${q.title} twice. Consider whether to break the Quest into smaller steps or adjust the plan.`,questId:q.id,triggerKey:'extension2:'+(q.seriesId||q.id)});applyQuestExtension(q,p.date,p.time)}
 
 function setQuestInstance(id){
@@ -777,7 +786,7 @@ function questDetail(){
   let canComplete=true;if(q.kind==='tutorial')canComplete=requirementSatisfied(q);
   const instances=q.kind==='tutorial'?[]:lineageInstances(q);
   const viewed=q.kind==='tutorial'?q:(instances.find(x=>x.id===state.questInstanceViewId)||getQuest(q.id)||q);
-  const readOnly=q.kind!=='tutorial'&&blockedQuest(viewed);
+  const readOnly=q.kind!=='tutorial'&&blockedQuest(viewed);const organizer=q.kind!=='tutorial'&&isOrganizer(viewed),parent=parentActive(viewed);
   const h=viewed.parentSubQuestId?questHierarchyFor(viewed):{};
   const isCorner=!!h.sub;
   const cumulative=q.kind==='tutorial'?(q.earnedStars||0):cumulativeEarnedStars(viewed);
@@ -786,14 +795,15 @@ function questDetail(){
   const tabs=instances.length>1?`<div class="instance-tabs">${instances.map((x,i)=>`<button class="instance-tab ${x.id===viewed.id?'active':''}" onclick="setQuestInstance('${x.id}')">${i===0?'Original':`Reopened ${i}`}</button>`).join('')}</div>`:'';
   return `<div class="screen with-sticky quest-view"><h2>${esc(logicalQuestLabel(viewed))}</h2>
     ${tabs}
-    ${q.kind!=='tutorial'?`<p class="sub small">${questStatusLabel(viewed)} · ${cumulative}/${capacityOf(questLineageRoot(viewed))} stars earned ${overdueIndicator(viewed)}</p>`:''}
+    ${parent?`<button class="btn ghost" onclick="openLoggedQuest('${parent.id}',false)">← Active Quest: ${esc(parent.title)}</button>`:''}
+    ${q.kind!=='tutorial'?`<p class="sub small">${questStatusLabel(viewed)}${organizer?' · '+cumulative+' previously earned stars':' · '+cumulative+'/'+capacityOf(questLineageRoot(viewed))+' stars earned'} ${overdueIndicator(viewed)}</p>`:''}
     ${!viewed.completed&&!readOnly?`<button class="btn primary" style="margin:0 0 12px" ${canComplete?'':'disabled'} onclick="state.currentQuest={kind:'quest',...getQuest('${viewed.id}')};state.resolutionStars=cumulativeEarnedStars(getQuest('${viewed.id}'));state.resolutionTime=null;state.resolutionDifficulty=null;go('resolve')">Resolve Quest</button>`:''}${!viewed.completed&&!readOnly?`<button class="btn" style="margin:0 0 12px" onclick="trainQuest('${viewed.id}')">⚔ Train</button>`:''}
     <div class="form-grid">
-      <div class="field"><label>Quest Type</label><select disabled><option>${isCorner?'Active Quest':(viewed.type||'Tutorial Quest')}</option></select></div>
-      <div class="field"><label>Stars</label><div class="stars readonly">${starHTML}</div></div>
-      ${isCorner?`<div class="field"><label>Cornerstone</label><select disabled><option>${esc(h.chapter?.cornerstone||'Free Quest')}</option></select></div>
+      <div class="field"><label>Quest Type</label><select disabled><option>${q.kind==='tutorial'?'Tutorial Quest':parent?'Sub-Quest':isCorner?'Active Quest':'Side Quest'}</option></select></div>
+      <div class="field"><label>${organizer?'Original star capacity':'Stars'}</label><div class="stars readonly">${starHTML}</div></div>
+      ${isCorner?`<div class="field"><label>Cornerstone</label><select disabled><option>${esc(h.chapter?.cornerstone||'Standalone Campaign')}</option></select></div>
       <div class="field"><label>Chapter Quest</label><select disabled><option>${esc(h.chapter?.title||'—')}</option></select></div>
-      <div class="field"><label>Sub-Quest</label><select disabled><option>${esc(h.sub.title)}</option></select></div><div></div>`:''}
+      <div class="field"><label>Campaign</label><select disabled><option>${esc(h.sub.title)}</option></select></div><div></div>`:''}
       <div class="field full"><label>Title</label><input disabled value="${esc(viewed.title)}"></div>
       <div class="field full"><label>Description</label><textarea disabled>${esc(viewed.description||'')}</textarea></div>
       <div class="field"><label>Start Date</label><input disabled value="${esc(viewed.startDate||'—')}"></div>
@@ -804,9 +814,10 @@ function questDetail(){
       <div class="field"><label>Reminder</label><select disabled><option>${esc(viewed.reminder==='Custom'?(viewed.reminderDate?`${viewed.reminderDate}${viewed.reminderTime?' · '+viewed.reminderTime:' · End of day'}`:'Custom'):(viewed.reminder||'No Reminder'))}</option></select></div>
     </div>
     ${q.kind==='tutorial'&&q.id==='t8'&&!state.requirements.focusSelected?`<button class="btn" onclick="go('focusChoose')">Choose Focus Quest</button>`:''}
-    ${q.kind!=='tutorial'&&viewed.completed&&!parentArchived(viewed)&&!getSub(viewed.parentSubQuestId)?.construction?.confirmed?`<button class="btn" onclick="beginEditCompletion('${viewed.id}')">Edit Completion</button>`:''}
+    ${q.kind!=='tutorial'&&viewed.completed&&!organizer&&!hasRecordedWork(viewed)&&!parentArchived(viewed)&&!getSub(viewed.parentSubQuestId)?.construction?.confirmed?`<button class="btn" onclick="beginEditCompletion('${viewed.id}')">Edit Completion</button>`:''}
     ${q.kind!=='tutorial'&&!readOnly&&viewed.completed&&cumulative<viewed.stars?`<div class="card sub small"><strong>Reopen Quest</strong><br>Continue working on this Quest to earn remaining stars. Your previous completion stays in history and a new Quest instance is created.</div><button class="btn" onclick="reopenQuest('${viewed.id}')">Reopen Quest</button>`:''}
     ${q.kind!=='tutorial'&&instances.length>1?`<div class="history-block"><div class="sub small">Quest History</div>${instances.map((h,i)=>`<div class="sub small">${i===0?'Complete task':'Reopened to finish remaining work'} — earned ${'★'.repeat(h.earnedStars||0)}${'☆'.repeat(Math.max(0,(h.stars||0)-(h.earnedStars||0)))}</div>`).join('')}<div class="sub small">Total: ${'★'.repeat(cumulative)}${'☆'.repeat(Math.max(0,viewed.stars-cumulative))}</div></div>`:''}
+    ${q.kind!=='tutorial'&&isCorner&&!parent?organizerPanel(viewed):''}
     ${q.kind!=='tutorial'&&!parentArchived(viewed)?(isArchivedQuest(viewed)?`<button class="btn" onclick="restoreQuestUI('${viewed.id}')">Restore Quest</button>`:`<button class="btn ghost" onclick="archiveQuestUI('${viewed.id}')">Archive Quest</button>`):''}
     <div class="sticky-actions">
       <button class="btn" ${q.kind==='tutorial'||parentArchived(viewed)?'disabled':''} onclick="renderDirect(questEditor('edit','${viewed.id}'))">${isOverdue?'Extend Quest':'Edit Quest'}</button><button class="btn ghost" onclick="navBack()">Back</button><!-- Navigation fallback -->
@@ -819,7 +830,7 @@ function resolve(){
   return `<div class="screen"><h2>Quest Resolution</h2><div class="card">
     <h3>${esc(q.title)}</h3>
     ${firstTip?`<div class="tip">Click here to give yourself credit for creating your character.</div>`:''}
-    ${q.kind==='tutorial'&&q.id==='t2'?`<div class="tip">1 star means you created your Free Quest. 2 stars means you created and completed your Free Quest.</div>`:''}
+    ${q.kind==='tutorial'&&q.id==='t2'?`<div class="tip">1 star means you created your Side Quest. 2 stars means you created and completed your Side Quest.</div>`:''}
     <div class="stars">${Array.from({length:q.stars},(_,i)=>i+1).map(n=>`<span class="star ${state.resolutionStars>=n?'gold':'empty'}" onclick="setResolution(${n})">${state.resolutionStars>=n?'★':'★'}</span>`).join('')}</div>
     <div class="star-label">${state.resolutionStars} of ${q.stars} Stars</div>
     ${q.kind==='tutorial'?'':completionModifierFields()}
@@ -866,7 +877,7 @@ function finishResolution(){const h=state.completionReturn||{screen:'home'};stat
 function reward(){return `<div class="screen center"><div style="font-size:50px">✨</div><h2>Quest Resolved</h2><p class="sub">XP and coins were added.</p><button class="btn primary" onclick="finishResolution()">Continue</button></div>`}
 
 function createMenu(){return `<div class="screen"><h2>Create</h2><div class="card"><button class="btn primary" onclick="go('createQuestMenu')">＋ Quest</button><button class="btn" onclick="go('createBuildingMenu')">＋ Building</button></div></div>`;}
-function createQuestMenu(){return `<div class="screen"><h2>Create Quest</h2><div class="card"><button class="btn primary" onclick="state.editorDefaults={questType:'Free Quest'};go('createQuest')">＋ Free Quest</button><button class="btn" ${state.requirements.cornerstonePlaced?'':'disabled'} onclick="go('createChapter')">＋ Chapter Quest ${state.requirements.cornerstonePlaced?'':'🔒'}</button><button class="btn" onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Sub-Quest</button><button class="btn" ${state.subQuests.length?'':'disabled'} onclick="state.editorDefaults={questType:'Cornerstone Quest',cornerstone:'Free Quest'};go('createQuest')">＋ Active Quest ${state.subQuests.length?'':'🔒'}</button></div><button class="btn ghost" onclick="go('createMenu')">Back</button></div>`;}
+function createQuestMenu(){return `<div class="screen"><h2>Create Quest</h2><div class="card"><button class="btn primary" onclick="state.editorDefaults={questType:'Free Quest'};go('createQuest')">＋ Side Quest</button><button class="btn" ${state.requirements.cornerstonePlaced?'':'disabled'} onclick="go('createChapter')">＋ Chapter Quest ${state.requirements.cornerstonePlaced?'':'🔒'}</button><button class="btn" onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Campaign</button><button class="btn" ${state.subQuests.length?'':'disabled'} onclick="state.editorDefaults={questType:'Cornerstone Quest',cornerstone:'Free Quest'};go('createQuest')">＋ Active Quest ${state.subQuests.length?'':'🔒'}</button></div><button class="btn ghost" onclick="go('createMenu')">Back</button></div>`;}
 function createBuildingMenu(){const canCorner=canPlaceCornerstone(),hasBulletin=state.placedBuildings.some(b=>b.type==='bulletin'),hasTraining=state.placedBuildings.some(b=>b.type==='training');return `<div class="screen"><h2>Create Building</h2><div class="card"><button class="btn primary" ${canCorner?'':'disabled'} onclick="go('cornerstonePick')">＋ Cornerstone ${canCorner?'':'🔒'}</button><button class="btn" onclick="${hasBulletin?'openBulletinBoard()':"beginBuildingPlacement('bulletin')"}">${hasBulletin?'📌 Open Bulletin Board':'＋ Bulletin Board'}</button><button class="btn" onclick="${hasTraining?'openTrainingGrounds()':"beginBuildingPlacement('training')"}">${hasTraining?'⚔️ Open Training Grounds':'＋ Training Grounds'}</button><button class="btn" disabled>Reward Shop 🔒 · Level TBD</button><button class="btn" disabled>Arcade 🔒 · Level TBD</button><button class="btn" disabled>Chronicle 🔒 · Level TBD</button></div><div class="sub small">Building progression: Bulletin Board → Training Grounds → Reward Shop → Arcade → Chronicle.</div><button class="btn ghost" onclick="navBack()">Back</button></div>`;}
 
 
@@ -1014,68 +1025,79 @@ function createQuest(){
 }
 function cancelQuestEditorCreate(){
   const d=state.editorDefaults||{};state.editorDefaults={};save();
-  if(d.returnType&&d.returnId){openHierarchyDetail(d.returnType,d.returnId);return}go('createMenu');
+  if(d.parentActiveQuestId){openLoggedQuest(d.parentActiveQuestId,false);return}if(d.returnType&&d.returnId){openHierarchyDetail(d.returnType,d.returnId);return}go('createMenu');
 }
 let createStars=1;
 function questEditor(mode='create', questId=null, defaults={}){
   const q=questId?getQuest(questId):null;
+  const parent=q?parentActive(q):getQuest(defaults.parentActiveQuestId);
+  if(parent)defaults={...defaults,lockHierarchy:true,questType:'Cornerstone Quest',subQuestId:parent.parentSubQuestId,cornerstone:questHierarchyFor(parent).cornerstone||'Free Quest',chapterId:questHierarchyFor(parent).chapter?.id||''};
   const h=q?questHierarchyFor(q):{};
   const type=defaults.questType||(q?(q.parentSubQuestId?'Cornerstone Quest':'Free Quest'):'Free Quest');
   const corner=(defaults.cornerstone!==undefined?defaults.cornerstone:(q?(h.cornerstone||'Free Quest'):(state.placedCornerstone?.name||'Free Quest')));
   const chapter=(defaults.chapterId!==undefined?defaults.chapterId:(q?(h.chapter?.id||''):''));
   const sub=(defaults.subQuestId!==undefined?defaults.subQuestId:(q?(h.sub?.id||''):''));
-  createStars=defaults.stars||q?.stars||1;
+  createStars=defaults.stars||q?.stars||1;const batchCount=defaults.batchCount??1;const numbered=defaults.batchNumbered??true;
   const corners=[{name:'Free Quest'},...cornerstoneOptions()], chs=(corner&&corner!=='Free Quest')?chaptersForCornerstone(corner):[], subs=(corner==='Free Quest'?freeSubQuests():(chapter?subsForChapter(chapter):[])).filter(x=>!x.construction?.archived||x.id===sub);
-  return `<div class="screen with-sticky"><h2>${mode==='edit'?'Edit Quest':(type==='Cornerstone Quest'?'New Active Quest':'New Quest')}</h2><div class="form-grid">
-    <div class="field"><label>Quest Type</label><select id="qeType" ${defaults.lockHierarchy?'disabled':''} onchange="refreshQuestEditor('${mode}','${questId||''}')"><option ${type==='Free Quest'?'selected':''}>Free Quest</option><option value="Cornerstone Quest" ${type==='Cornerstone Quest'?'selected':''}>Active Quest</option></select></div>
+  return `<div class="screen with-sticky"><h2>${mode==='edit'?(parent?'Edit Sub-Quest':'Edit Quest'):(parent?'New Sub-Quest':(type==='Cornerstone Quest'?'New Active Quest':'New Side Quest'))}</h2>${parent?`<p class="sub small">Under ${esc(parent.title)}</p>`:''}<div class="form-grid">
+    <div class="field"><label>Quest Type</label><select id="qeType" ${defaults.lockHierarchy?'disabled':''} onchange="refreshQuestEditor('${mode}','${questId||''}')"><option value="Free Quest" ${type==='Free Quest'?'selected':''}>Side Quest</option><option value="Cornerstone Quest" ${type==='Cornerstone Quest'?'selected':''}>${parent?'Sub-Quest':'Active Quest'}</option></select></div>
     <div class="field"><label>Stars</label><div class="stars" id="qeStars">${[1,2,3].map(n=>`<span class="star ${createStars>=n?'gold':'empty'}" data-n="${n}" onclick="pickEditorStars(${n})">★</span>`).join('')}</div></div>
-    <div class="field" id="cornerWrap" style="${type==='Cornerstone Quest'?'':'display:none'}"><label>Cornerstone</label><select id="qeCorner" ${defaults.lockHierarchy?'disabled':''} onchange="refreshQuestEditor('${mode}','${questId||''}',true)">${corners.map(c=>`<option value="${esc(c.name)}" ${c.name===corner?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field" id="cornerWrap" style="${type==='Cornerstone Quest'?'':'display:none'}"><label>Cornerstone</label><select id="qeCorner" ${defaults.lockHierarchy?'disabled':''} onchange="refreshQuestEditor('${mode}','${questId||''}',true)">${corners.map(c=>`<option value="${esc(c.name)}" ${c.name===corner?'selected':''}>${esc(c.name==='Free Quest'?'Standalone Campaign':c.name)}</option>`).join('')}</select></div>
     <div class="field" id="chapterWrap" style="${type==='Cornerstone Quest'&&corner!=='Free Quest'?'':'display:none'}"><label>Chapter Quest</label><select id="qeChapter" ${defaults.lockHierarchy?'disabled':''} onchange="refreshQuestEditor('${mode}','${questId||''}',false,true)"><option value="">—</option>${chs.map(c=>`<option value="${c.id}" ${c.id===chapter?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div>
-    <div class="field" id="subWrap" style="${type==='Cornerstone Quest'?'':'display:none'}"><label>Sub-Quest</label><select id="qeSub" ${defaults.lockHierarchy?'disabled':''}><option value="">—</option>${subs.map(x=>`<option value="${x.id}" ${x.id===sub?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
+    <div class="field" id="subWrap" style="${type==='Cornerstone Quest'?'':'display:none'}"><label>Campaign</label><select id="qeSub" ${defaults.lockHierarchy?'disabled':''}><option value="">—</option>${subs.map(x=>`<option value="${x.id}" ${x.id===sub?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
     <div class="field" id="priorityWrap"><label>Priority</label><select id="qePriority">${['Low','Normal','High'].map(x=>`<option ${x===(q?.priority||defaults.priority||'Normal')?'selected':''}>${x}</option>`).join('')}</select></div>
-    <div class="field full"><label>Title</label><input id="qeTitle" value="${esc(defaults.title??q?.title??'')}"></div>
-    <div class="field full"><label>Description (Optional)</label><textarea id="qeDesc">${esc(q?.description||'')}</textarea></div>
-    <div class="field"><label>Start Date</label><input id="qeStartDate" type="date" value="${q?.startDate||todayISO()}"></div><div class="field"><label>Start Time</label><input id="qeStartTime" type="time" value="${q?.startTime||currentTimeHM()}"></div>
-    <div class="field"><label>Time Limit Date</label><input id="qeEndDate" type="date" value="${q?(q.timeLimitDate||''):(defaults.endDate??todayISO())}"></div><div class="field"><label>Time Limit Time</label><input id="qeEndTime" type="time" value="${q?.timeLimitTime||''}"></div>
-    <div class="field"><label>Repeat</label><select id="qeRepeat" onchange="toggleRepeatOptions()">${['Never','Daily','Weekly','Monthly','Custom'].map(x=>`<option ${x===(q?.repeat||'Never')?'selected':''}>${x}</option>`).join('')}</select><div id="customRepeatWrap" style="${(q?.repeat||'Never')==='Custom'?'':'display:none'}"><div class="day-picker">${['S','M','T','W','T','F','S'].map((d,i)=>`<button type="button" class="day-dot ${(q?.repeatDays||[]).includes(i)?'selected':''}" data-day="${i}" onclick="this.classList.toggle('selected')">${d}</button>`).join('')}</div></div></div>
+    <div class="field full"><label>Title</label><input id="qeTitle" value="${esc(defaults.title??q?.title??'')}" oninput="refreshBatchPreview()"></div>
+    ${mode==='create'?`<div class="field full lb-batch"><label for="qeBatchCount">Number of Quests</label><input id="qeBatchCount" type="number" min="1" max="50" step="1" inputmode="numeric" value="${esc(batchCount)}" oninput="refreshBatchPreview()"><label class="lb-check"><input id="qeBatchNumbered" type="checkbox" ${numbered?'checked':''} onchange="refreshBatchPreview()"> Number copies (1, 2, 3…)</label><div id="qeBatchPreview" class="sub small">${batchCount>1?esc(batchCount+' independent Quests'):'Create one Quest.'}</div></div>`:''}
+    <div class="field full"><label>Description (Optional)</label><textarea id="qeDesc">${esc(defaults.description??q?.description??'')}</textarea></div>
+    <div class="field"><label>Start Date</label><input id="qeStartDate" type="date" value="${defaults.startDate??q?.startDate??todayISO()}"></div><div class="field"><label>Start Time</label><input id="qeStartTime" type="time" value="${defaults.startTime??q?.startTime??currentTimeHM()}"></div>
+    <div class="field"><label>Time Limit Date</label><input id="qeEndDate" type="date" value="${defaults.endDate??(q?(q.timeLimitDate||''):todayISO())}"></div><div class="field"><label>Time Limit Time</label><input id="qeEndTime" type="time" value="${defaults.endTime??q?.timeLimitTime??''}"></div>
+    <div class="field"><label>Repeat</label><select id="qeRepeat" ${parent||isOrganizer(q)?`disabled`:``} onchange="toggleRepeatOptions();refreshBatchPreview()">${['Never','Daily','Weekly','Monthly','Custom'].map(x=>`<option ${x===(defaults.repeat??q?.repeat??'Never')?'selected':''}>${x}</option>`).join('')}</select><div id="customRepeatWrap" style="${(q?.repeat||'Never')==='Custom'?'':'display:none'}"><div class="day-picker">${['S','M','T','W','T','F','S'].map((d,i)=>`<button type="button" class="day-dot ${(q?.repeatDays||[]).includes(i)?'selected':''}" data-day="${i}" onclick="this.classList.toggle('selected')">${d}</button>`).join('')}</div></div></div>
     <div class="field" id="repeatEndsWrap" style="${(q?.repeat||'Never')!=='Never'?'':'display:none'}"><label>Repeat Ends</label><select id="qeRepeatEnds" onchange="toggleRepeatEndDate()"><option value="Never" ${!q?.repeatEndDate?'selected':''}>Never</option><option value="On Date" ${q?.repeatEndDate?'selected':''}>On Date</option></select><div id="repeatEndDateWrap" style="${q?.repeatEndDate?'':'display:none'};margin-top:8px"><label>End Date</label><input id="qeRepeatEndDate" type="date" value="${q?.repeatEndDate||''}"><div class="sub small" style="margin-top:6px">The end date is inclusive.</div></div></div>
     <div class="field"><label>Reminder</label><select id="qeReminder" onchange="toggleCustomReminder()">${['No Reminder','At due time','1 day before','1 week before','1 month before','Custom'].map(x=>`<option ${x===(q?.reminder||'No Reminder')?'selected':''}>${x}</option>`).join('')}</select></div>
     <div class="field" id="customReminderDateWrap" style="${(q?.reminder||'No Reminder')==='Custom'?'':'display:none'}"><label>Reminder Date</label><input id="qeReminderDate" type="date" value="${q?.reminderDate||''}"></div>
     <div class="field" id="customReminderTimeWrap" style="${(q?.reminder||'No Reminder')==='Custom'?'':'display:none'}"><label>Reminder Time (Optional)</label><input id="qeReminderTime" type="time" value="${q?.reminderTime||''}"><div class="sub small" style="margin-top:6px">Leave blank for end of day.</div></div>
-  </div><div class="sticky-actions ${mode==='edit'?'':'two'}"><button class="btn primary" onclick="saveQuestEditor('${mode}','${questId||''}')">${mode==='edit'?'Save Changes':(type==='Cornerstone Quest'?'Create Active Quest':'Create Quest')}</button>${mode==='edit'?`<button class="btn danger" onclick="deleteQuest('${questId}')">Delete Quest</button>`:''}<button class="btn ghost" onclick="${mode==='edit'?"go('questDetail')":'cancelQuestEditorCreate()'}">${mode==='edit'?'Cancel':'Back'}</button></div></div>`;
+  </div><div class="sticky-actions ${mode==='edit'?'':'two'}"><button class="btn primary" onclick="saveQuestEditor('${mode}','${questId||''}')">${mode==='edit'?'Save Changes':(parent?'Create Sub-Quest':type==='Cornerstone Quest'?'Create Active Quest':'Create Side Quest')}</button>${mode==='edit'?(mayDeleteQuest(q)?`<button class="btn danger" onclick="deleteQuest('${questId}')">Delete Quest</button>`:`<p class="sub small">Earned work cannot be deleted. Use Archive on the Quest detail.</p>`):''}<button class="btn ghost" onclick="${mode==='edit'?"go('questDetail')":'cancelQuestEditorCreate()'}">${mode==='edit'?'Cancel':'Back'}</button></div></div>`;
 }
 function deleteQuest(id){
-  const q=getQuest(id);if(!q)return;
+  const q=getQuest(id);if(!q)return;if(!mayDeleteQuest(q)){alert('Earned work cannot be deleted. Archive this Quest instead.');return;}
   let message='Deleting this Quest will permanently remove it and its history. This cannot be undone.';
   if(isRecurring(q))message='Deleting this recurring Quest will permanently remove the entire recurring series and its history. This cannot be undone.';
-  if(parentArchived(q)){alert('Restore the Sub-Quest first.');return;}if(!confirm(message))return;const before=scopeSnapshot();
-  if(isRecurring(q)){
-    const sid=q.seriesId||q.id;
-    state.quests=state.quests.filter(x=>(x.seriesId||x.id)!==sid);
-  }else{
-    const root=q.rootQuestId||q.id;
-    state.quests=state.quests.filter(x=>x.id!==root&&x.rootQuestId!==root);
-  }
-  state.currentQuest=null;state.questInstanceViewId=null;syncScopeChanges(before);
-  save();go(state.detailReturn||'questList');
+  if(parentArchived(q)){alert('Restore the Campaign first.');return;}if(!confirm(message))return;const before=scopeSnapshot();
+  const ids=new Set(deleteMembers(q).map(x=>x.id));
+  state.quests=state.quests.filter(x=>!ids.has(x.id));
+  const parent=parentActive(q),campaign=q.parentSubQuestId;state.currentQuest=null;state.questInstanceViewId=null;syncScopeChanges(before);
+  save();if(parent){openLoggedQuest(parent.id,false);return;}if(campaign){openHierarchyDetail('sub',campaign);return;}go('questList');
 }
 function toggleCustomRepeat(){const e=document.getElementById('customRepeatWrap');if(e)e.style.display=document.getElementById('qeRepeat')?.value==='Custom'?'':'none'}
 function toggleRepeatOptions(){const repeating=document.getElementById('qeRepeat')?.value!=='Never';toggleCustomRepeat();const e=document.getElementById('repeatEndsWrap');if(e)e.style.display=repeating?'':'none';if(!repeating){const sel=document.getElementById('qeRepeatEnds');if(sel)sel.value='Never';toggleRepeatEndDate()}}
 function toggleRepeatEndDate(){const on=document.getElementById('qeRepeatEnds')?.value==='On Date';const e=document.getElementById('repeatEndDateWrap');if(e)e.style.display=on?'':'none'}
 function toggleCustomReminder(){const on=document.getElementById('qeReminder')?.value==='Custom';['customReminderDateWrap','customReminderTimeWrap'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display=on?'':'none'})}
-function pickEditorStars(n){createStars=n;document.querySelectorAll('#qeStars .star').forEach(el=>{const on=Number(el.dataset.n)<=n;el.classList.toggle('gold',on);el.classList.toggle('empty',!on)})}
+function pickEditorStars(n){createStars=n;document.querySelectorAll('#qeStars .star').forEach(el=>{const on=Number(el.dataset.n)<=n;el.classList.toggle('gold',on);el.classList.toggle('empty',!on)});refreshBatchPreview()}
 function refreshQuestEditor(mode,id,cornerChanged=false,chapterChanged=false){
-  const type=document.getElementById('qeType')?.value||'Free Quest',corner=document.getElementById('qeCorner')?.value||'',chapter=document.getElementById('qeChapter')?.value||'',sub=document.getElementById('qeSub')?.value||'';
-  const prior=state.editorDefaults||{};const defaults={questType:type,cornerstone:corner,chapterId:cornerChanged?'':chapter,subQuestId:(cornerChanged||chapterChanged)?'':sub,priority:document.getElementById('qePriority')?.value||'Normal',title:document.getElementById('qeTitle')?.value||'',stars:createStars,endDate:document.getElementById('qeEndDate')?.value||'',lockHierarchy:!!prior.lockHierarchy,returnType:prior.returnType,returnId:prior.returnId};state.editorDefaults=defaults;save();renderDirect(questEditor(mode,id,defaults))
+ const read=(id,fallback='')=>document.getElementById(id)?.value??fallback;
+ const prior=mode==='create'?(state.editorDefaults||{}):{};
+ const defaults={...prior,questType:read('qeType','Free Quest'),cornerstone:read('qeCorner','Free Quest'),chapterId:cornerChanged?'':read('qeChapter'),subQuestId:(cornerChanged||chapterChanged)?'':read('qeSub'),priority:read('qePriority','Normal'),title:read('qeTitle'),description:read('qeDesc'),stars:createStars,startDate:read('qeStartDate'),startTime:read('qeStartTime'),endDate:read('qeEndDate'),endTime:read('qeEndTime'),repeat:read('qeRepeat','Never'),batchCount:read('qeBatchCount',1),batchNumbered:document.getElementById('qeBatchNumbered')?.checked??true};
+ if(mode==='create')state.editorDefaults=defaults;
+ renderDirect(questEditor(mode,id,defaults));refreshBatchPreview();
 }
+
 function saveQuestEditor(mode,id){
+  const draft=mode==='create'?(state.editorDefaults||{}):{};
+  const parent=mode==='create'?getQuest(draft.parentActiveQuestId):parentActive(getQuest(id));
+  if(mode==='create'&&draft.parentActiveQuestId&&!parent){alert('Parent Active Quest not found.');return;}
+  const count=mode==='create'?Number(document.getElementById('qeBatchCount')?.value??1):1;
+  if(!Number.isInteger(count)||count<1||count>50){alert('Choose between 1 and 50 Quests.');return;}
+  const numbered=document.getElementById('qeBatchNumbered')?.checked??true;
   const title=document.getElementById('qeTitle').value.trim();
   const endDate=document.getElementById('qeEndDate').value;
   if(!title){alert('Title is required.');return}
-  const type=document.getElementById('qeType').value;
-  const sub=type==='Cornerstone Quest'?(document.getElementById('qeSub')?.value||''):'';
-  if(type==='Cornerstone Quest'&&!sub){alert('Choose a Sub-Quest for this Active Quest.');return}
-  const repeat=document.getElementById('qeRepeat').value;if(repeat!=='Never'&&!endDate){alert('Repeating Quests require a deadline.');return;}
+  const type=parent?'Cornerstone Quest':document.getElementById('qeType').value;
+  const sub=parent?parent.parentSubQuestId:(type==='Cornerstone Quest'?(document.getElementById('qeSub')?.value||''):'');
+  if(type==='Cornerstone Quest'&&!sub){alert('Choose a Campaign for this Active Quest.');return}
+  const repeat=document.getElementById('qeRepeat').value;
+  if(count>1&&repeat!=='Never'){alert('Batch Quests are finite tasks. Set Repeat to Never.');return;}
+  if(parent&&repeat!=='Never'){alert('Sub-Quests cannot repeat in this version.');return;}
+  if(repeat!=='Never'&&!endDate){alert('Repeating Quests require a deadline.');return;}
   const repeatEnds=document.getElementById('qeRepeatEnds')?.value||'Never';
   const repeatEndDate=(repeat!=='Never'&&repeatEnds==='On Date')?(document.getElementById('qeRepeatEndDate')?.value||''):'';
   if(repeat!=='Never'&&repeatEnds==='On Date'&&!repeatEndDate){alert('Choose an End Date for this recurring Quest.');return}
@@ -1110,37 +1132,47 @@ function saveQuestEditor(mode,id){
       x.parentSubQuestId=base.parentSubQuestId;
       x.type=base.type;x.priority=base.priority;x.stars=base.stars;
     });
+    if(isOrganizer(root))childRows(root).forEach(x=>{x.parentSubQuestId=base.parentSubQuestId;x.type='Quest';});
     if(isRecurring(q)){const sid=q.seriesId||q.id;state.quests.filter(x=>(x.seriesId||x.id)===sid).forEach(x=>{x.repeat=base.repeat;x.repeatDays=[...(base.repeatDays||[])];x.repeatEndDate=base.repeatEndDate;x.seriesStartDate=q.seriesStartDate||q.startDate});propagateRecurringPlacement(q);}
-    syncScopeChanges(before);save();state.currentQuest={kind:'quest',...q};go('questDetail');return;
+    syncScopeChanges(before);state.editorDefaults={};save();state.questInstanceViewId=q.id;state.currentQuest={kind:'quest',...q};go('questDetail');return;
   }
-  if(!editPlacementAllowed(null,base))return;
+  if(parent&&!canAddChildren(parent,count))return;
+  if(!parent&&!constructionGuard(base.parentSubQuestId,{incoming:count}))return;
   const t2=getTutorial('t2');
   const isTutorialFree=type==='Free Quest'&&!!t2&&!t2.completed&&!state.requirements.freeQuestCreated;
-  if(isTutorialFree&&createStars!==1){alert('For this tutorial, create a 1-star Free Quest.');return}
-  const q={id:'q-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),...base,completed:false,earnedStars:0,createdAt:new Date().toISOString(),tutorialFree:isTutorialFree};
-  if(isRecurring(q)){q.seriesId=q.id;q.seriesStartDate=q.startDate;q.occurrenceDate=q.timeLimitDate||q.startDate;}state.quests.push(q);updateAllConstruction();
+  if(isTutorialFree&&createStars!==1){alert('For this tutorial, create a 1-star Side Quest.');return}
+  if(isTutorialFree&&count>1){alert('Create one Quest for the tutorial.');return;}
+  for(let i=0;i<count;i++){
+    const q={id:freshQuestId(),...base,title:count>1&&numbered?title+' '+(i+1):title,completed:false,earnedStars:0,createdAt:new Date().toISOString(),tutorialFree:isTutorialFree};
+    if(parent)q.parentActiveQuestId=logicalId(parent);
+    if(isRecurring(q)){q.seriesId=q.id;q.seriesStartDate=q.startDate;q.occurrenceDate=q.timeLimitDate||q.startDate;}
+    state.quests.push(q);
+  }
+  updateAllConstruction();
   if(isTutorialFree)state.requirements.freeQuestCreated=true;
   if(type==='Cornerstone Quest'&&!state.requirements.childQuestCreated)state.requirements.childQuestCreated=true;
   const d=state.editorDefaults||{};state.editorDefaults={};
   syncTutorial();save();
+  if(parent){openLoggedQuest(parent.id,false);return}
   if(d.returnType&&d.returnId){openHierarchyDetail(d.returnType,d.returnId);return}
-  go(type==='Cornerstone Quest'?'cornerstoneLanding':'home');
+  if(base.parentSubQuestId){openHierarchyDetail('sub',base.parentSubQuestId);return}
+  go('home');
 }
 function questSearchText(q){
   const parts=[q.title||''];
   if(q.parentSubQuestId){
     const h=questHierarchyFor(q)||{};
-    if(h.sub)parts.push(h.sub.title||'');
+    if(h.sub)parts.push(h.sub.title||'');if(parentActive(q))parts.push(parentActive(q).title||'','Sub-Quest');
     if(h.chapter){parts.push(h.chapter.title||'');parts.push(h.chapter.cornerstone||'')}
-  }else parts.push('Free Quest');
+  }else parts.push('Side Quest','Free Quest');
   return parts.join(' ').toLowerCase()
 }
 function questHierarchyLabel(q){
-  if(!q.parentSubQuestId)return 'Free Quest';
+  if(!q.parentSubQuestId)return 'Side Quest';
   const h=questHierarchyFor(q)||{};
-  return [h.chapter?.cornerstone,h.chapter?.title,h.sub?.title].filter(Boolean).join(' › ')||'Active Quest'
+  return [h.chapter?.cornerstone,h.chapter?.title,h.sub?.title,parentActive(q)?.title].filter(Boolean).join(' › ')||'Active Quest'
 }
-function questMatchesFilter(q,filter){const archived=isArchivedQuest(q)||parentArchived(q);return filter==='archived'?archived:filter==='active'?activeQuestRow(q):filter==='completed'?!!q.completed&&!archived:!archived}
+function questMatchesFilter(q,filter){const archived=isArchivedQuest(q)||parentArchived(q),complete=isOrganizer(q)?organizerComplete(q):!!q.completed;return filter==='archived'?archived:filter==='active'?!archived&&(isOrganizer(q)?!complete:activeQuestRow(q)):filter==='completed'?complete&&!archived:!archived}
 function recurringQuestLogOccurrences(filter=state.questTab||'all'){
   ensureRecurringOccurrences();autoCloseExpiredRecurring();
   const today=todayISO();
@@ -1170,7 +1202,7 @@ function questLogFlatResults(){
   let recurring=recurringQuestLogOccurrences(filter);
   if(query)recurring=recurring.filter(q=>questSearchText(q).includes(query)||[q.title,'Recurring Quest',q.repeat].join(' ').toLowerCase().includes(query));
   rows.sort((a,b)=>questActivityTime(b.latest)-questActivityTime(a.latest));
-  const normal=rows.map(({root,latest})=>`<div class="card quest-card ${latest.completed?'completed':''}" onclick="openLoggedQuest('${latest.id}',false)"><div class="between"><strong>${esc(latest.title)}</strong><span>${starDisplay(root.stars||latest.stars||0,cumulativeEarnedStars(root),latest.completed)}</span></div><div class="sub small">${esc(questHierarchyLabel(latest))}</div><div class="sub small">${questStatusLabel(latest)} ${overdueIndicator(latest)}${latest.timeLimitDate?' · Due '+esc(latest.timeLimitDate):''}</div></div>`).join('');
+  const normal=rows.map(({root,latest})=>`<div class="card quest-card ${latest.completed?'completed':''}" onclick="openLoggedQuest('${latest.id}',false)"><div class="between"><strong>${esc(latest.title)}</strong><span>${isOrganizer(latest)?childSummary(latest):starDisplay(root.stars||latest.stars||0,cumulativeEarnedStars(root),latest.completed)}</span></div><div class="sub small">${esc(questHierarchyLabel(latest))}</div><div class="sub small">${questStatusLabel(latest)} ${overdueIndicator(latest)}${latest.timeLimitDate?' · Due '+esc(latest.timeLimitDate):''}</div></div>`).join('');
   // Search remains direct. Otherwise recurring occurrences are tucked into one Flat View folder.
   if(query){recurring.sort((a,b)=>questActivityTime(b)-questActivityTime(a));return normal+recurring.map(recurringQuestLogCard).join('')||'<div class="card sub">No Quests match this view.</div>'}
   const recurringFolder=recurring.length?`<div class="card quest-card" onclick="state.questLogFolder={kind:'recurring'};save();render()"><div class="between"><strong>↻ Recurring Quests</strong><span>${recurring.length}</span></div><div class="sub small">Open recurring occurrences</div></div>`:'';
@@ -1183,10 +1215,11 @@ function folderRelevantQuests(){
 function questLogFolderResults(){
   const f=state.questLogFolder,qs=folderRelevantQuests();
   if(!f){
-    const free=qs.filter(q=>!q.parentSubQuestId||questHierarchyFor(q).cornerstone==='Free Quest');
+    const free=qs.filter(q=>!q.parentSubQuestId);const standalones=freeSubQuests().filter(sub=>qs.some(q=>q.parentSubQuestId===sub.id));
     const corners=[...new Set(qs.map(q=>questHierarchyFor(q).chapter?.cornerstone).filter(Boolean))];
     let out='';
-    if(free.length)out+=`<div class="card quest-card" onclick="openQuestFolder('free')"><strong>Free Quests</strong><div class="sub small">${free.length} matching Quest${free.length===1?'':'s'}</div></div>`;
+    if(free.length)out+=`<div class="card quest-card" onclick="openQuestFolder('free')"><strong>Side Quests</strong><div class="sub small">${free.length} matching Quest${free.length===1?'':'s'}</div></div>`;
+    if(standalones.length)out+=standalones.map(sub=>`<div class="card quest-card" onclick="openQuestFolder('freeSub','${sub.id}')"><strong>${esc(sub.title)}</strong><div class="sub small">Standalone Campaign</div></div>`).join('');
     if(corners.length)out+=`<div class="card quest-card" onclick="openQuestFolder('cornerstones')"><strong>Cornerstones</strong><div class="sub small">${corners.length} Cornerstone${corners.length===1?'':'s'} with matching Quests</div></div>`;
     const recurring=recurringQuestLogOccurrences(state.questTab||'all');
     if(recurring.length)out+=`<div class="card quest-card" onclick="openQuestFolder('recurring')"><strong>Recurring Quests</strong><div class="sub small">${recurring.length} matching occurrence${recurring.length===1?'':'s'}</div></div>`;
@@ -1197,13 +1230,13 @@ function questLogFolderResults(){
     return recurring.length?recurring.map(recurringQuestLogCard).join(''):'<div class="card sub">No matching recurring Quest occurrences.</div>'
   }
   if(f.kind==='free'){
-    const freeSubs=freeSubQuests().filter(sub=>qs.some(q=>q.parentSubQuestId===sub.id));
+    const freeSubs=[];
     const standalone=qs.filter(q=>!q.parentSubQuestId);
-    return freeSubs.map(sub=>`<div class="card quest-card" onclick="openQuestFolder('freeSub','${sub.id}')"><strong>${esc(sub.title)}</strong><div class="sub small">Sub-Quest</div></div>`).join('')+
-      standalone.map(q=>`<div class="card quest-card ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><strong>${esc(q.title)}</strong><div class="sub small">${q.completed?'Completed':'Active'} · Free Quest</div></div>`).join('')||'<div class="card sub">No matching Free Quests.</div>'
+    return freeSubs.map(sub=>`<div class="card quest-card" onclick="openQuestFolder('freeSub','${sub.id}')"><strong>${esc(sub.title)}</strong><div class="sub small">Campaign</div></div>`).join('')+
+      standalone.map(q=>`<div class="card quest-card ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><strong>${esc(q.title)}</strong><div class="sub small">${q.completed?'Completed':'Active'} · Side Quest</div></div>`).join('')||'<div class="card sub">No matching Side Quests.</div>'
   }
   if(f.kind==='freeSub'){
-    return qs.filter(q=>q.parentSubQuestId===f.id).map(q=>`<div class="card quest-card ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><strong>${esc(q.title)}</strong><div class="sub small">${q.completed?'Completed':'Active'}</div></div>`).join('')||'<div class="card sub">No matching Active Quests.</div>'
+    return campaignFolderCards(qs,f.id)
   }
   if(f.kind==='cornerstones'){
     const corners=[...new Set(qs.map(q=>questHierarchyFor(q).chapter?.cornerstone).filter(Boolean))];
@@ -1215,10 +1248,10 @@ function questLogFolderResults(){
   }
   if(f.kind==='chapter'){
     const subs=state.subQuests.filter(sub=>sub.chapterId===f.id&&qs.some(q=>q.parentSubQuestId===sub.id));
-    return subs.map(sub=>`<div class="card quest-card" onclick="openQuestFolder('sub','${sub.id}')"><strong>${esc(sub.title)}</strong><div class="sub small">Sub-Quest</div></div>`).join('')||'<div class="card sub">No matching Sub-Quests.</div>'
+    return subs.map(sub=>`<div class="card quest-card" onclick="openQuestFolder('sub','${sub.id}')"><strong>${esc(sub.title)}</strong><div class="sub small">Campaign</div></div>`).join('')||'<div class="card sub">No matching Campaigns.</div>'
   }
   if(f.kind==='sub'){
-    return qs.filter(q=>q.parentSubQuestId===f.id).map(q=>`<div class="card quest-card ${q.completed?'completed':''}" onclick="openLoggedQuest('${q.id}',false)"><strong>${esc(q.title)}</strong><div class="sub small">${q.completed?'Completed':'Active'}</div></div>`).join('')||'<div class="card sub">No matching Active Quests.</div>'
+    return campaignFolderCards(qs,f.id)
   }
   return '<div class="card sub">No Quests.</div>'
 }
@@ -1292,7 +1325,7 @@ function commitCornerstone(hex){
 
 function openCornerstone(hex){state.selectedHex=hex;state.placedCornerstone=cornerAt(hex);save();go('cornerstoneLanding')}
 function moveCornerstone(){if(!state.placedCornerstone)return;state.movingCornerstone=state.placedCornerstone.name;state.pendingCornerstone=null;save();go('placeCornerstone')}
-function tearDownCornerstone(){const c=state.placedCornerstone;if(!c)return;const ok=confirm(`Tear Down ${c.name}?\n\nThis will remove this Cornerstone from your Settlement and permanently delete the Quests and history contained within it. This cannot be undone.`);if(!ok)return;const chapterIds=new Set(state.chapterQuests.filter(ch=>ch.cornerstone===c.name).map(ch=>ch.id));const subIds=new Set(state.subQuests.filter(x=>chapterIds.has(x.chapterId)).map(x=>x.id));state.quests=state.quests.filter(q=>!(q.cornerstone===c.name||chapterIds.has(q.chapterId)||subIds.has(q.parentSubQuestId)));state.subQuests=state.subQuests.filter(x=>!subIds.has(x.id));state.chapterQuests=state.chapterQuests.filter(ch=>!chapterIds.has(ch.id));state.placedCornerstones=state.placedCornerstones.filter(x=>x.name!==c.name);if(state.focusChapterId&&chapterIds.has(state.focusChapterId))state.focusChapterId=null;state.placedCornerstone=null;state.selectedHex=null;state.movingCornerstone=null;save();go('home')}
+function tearDownCornerstone(){const c=state.placedCornerstone;if(!c)return;if(cornerstoneContainsWork(c.name)){alert('This Cornerstone contains earned work. Archive its Campaigns instead.');return;}const ok=confirm(`Tear Down ${c.name}?\n\nThis will remove this Cornerstone from your Settlement and permanently delete the Quests and history contained within it. This cannot be undone.`);if(!ok)return;const chapterIds=new Set(state.chapterQuests.filter(ch=>ch.cornerstone===c.name).map(ch=>ch.id));const subIds=new Set(state.subQuests.filter(x=>chapterIds.has(x.chapterId)).map(x=>x.id));state.quests=state.quests.filter(q=>!(q.cornerstone===c.name||chapterIds.has(q.chapterId)||subIds.has(q.parentSubQuestId)));state.subQuests=state.subQuests.filter(x=>!subIds.has(x.id));state.chapterQuests=state.chapterQuests.filter(ch=>!chapterIds.has(ch.id));state.placedCornerstones=state.placedCornerstones.filter(x=>x.name!==c.name);if(state.focusChapterId&&chapterIds.has(state.focusChapterId))state.focusChapterId=null;state.placedCornerstone=null;state.selectedHex=null;state.movingCornerstone=null;save();go('home')}
 
 function orderedSubs(chapterId){
   return state.subQuests.filter(s=>s.chapterId===chapterId).sort((a,b)=>(a.order??999)-(b.order??999));
@@ -1337,7 +1370,7 @@ function renderSubTree(chapterId){
   if(!subs.length)return '';
   return `<div class="tree-list">${subs.map(s=>{const p=subQuestProgress(s.id);return `<div class="item subrow" data-sub-id="${s.id}" ondragover="event.preventDefault()" ondrop="subDrop(event,'${s.id}')"><span class="drag-handle" draggable="true" title="Drag to reorder" ondragstart="subDragStart(event,'${s.id}')" onpointerdown="beginPointerReorder(event,'sub','${s.id}')" onpointermove="movePointerReorder(event)" onpointerup="endPointerReorder(event)" onpointercancel="endPointerReorder(event)">≡</span><div style="flex:1" onclick="event.stopPropagation();openHierarchyDetail('sub','${s.id}')"><div class="between"><strong>${esc(s.title)}</strong></div>${constructionPanel(s,{compact:true})}</div></div>`}).join('')}</div>`;
 }
-function cornerstoneCreateMenu(){return `<div class="screen"><h2>Create in ${esc(state.placedCornerstone?.name||'Cornerstone')}</h2><div class="card"><button class="btn primary" onclick="go('createChapter')">＋ Chapter Quest</button><button class="btn" ${state.chapterQuests.length?'':'disabled'} onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Sub-Quest</button><button class="btn" ${state.subQuests.length?'':'disabled'} onclick="state.editorDefaults={questType:'Cornerstone Quest',cornerstone:state.placedCornerstone?.name||''};go('createQuest')">＋ Active Quest</button></div><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`}
+function cornerstoneCreateMenu(){return `<div class="screen"><h2>Create in ${esc(state.placedCornerstone?.name||'Cornerstone')}</h2><div class="card"><button class="btn primary" onclick="go('createChapter')">＋ Chapter Quest</button><button class="btn" ${state.chapterQuests.length?'':'disabled'} onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Campaign</button><button class="btn" ${state.subQuests.length?'':'disabled'} onclick="state.editorDefaults={questType:'Cornerstone Quest',cornerstone:state.placedCornerstone?.name||''};go('createQuest')">＋ Active Quest</button></div><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`}
 
 
 
@@ -1354,7 +1387,7 @@ function editChapterQuest(id){
     <div class="field"><label>Description</label><textarea id="editChapterDesc">${esc(ch.description||'')}</textarea></div>
     <div class="sticky-actions">
       <button class="btn primary" onclick="saveChapterQuest('${id}')">Save Changes</button>
-      <button class="btn danger" onclick="deleteChapterQuest('${id}')">Delete Chapter Quest</button>
+      ${chapterContainsWork(id)?'<p class="sub small">Earned work is preserved. Archive its Campaigns to retire this Chapter.</p>':`<button class="btn danger" onclick="deleteChapterQuest('${id}')">Delete Chapter Quest</button>`}
       <button class="btn ghost" onclick="openHierarchyDetail('chapter','${id}')">Cancel</button>
     </div>
   </div>`);
@@ -1373,8 +1406,8 @@ function deleteChapterQuest(id){
   const ch=state.chapterQuests.find(x=>x.id===id);if(!ch)return;
   const subs=state.subQuests.filter(s=>s.chapterId===id);
   const subIds=new Set(subs.map(s=>s.id));
-  const childQuests=state.quests.filter(q=>subIds.has(q.parentSubQuestId));
-  const msg=`Delete "${ch.title}"?\n\nThis Chapter Quest contains ${subs.length} Sub-Quest${subs.length===1?'':'s'} and ${childQuests.length} Active Quest${childQuests.length===1?'':'s'}. Deleting it will permanently delete the Chapter Quest and everything inside it. This cannot be undone.`;
+  const childQuests=state.quests.filter(q=>subIds.has(q.parentSubQuestId));if(childQuests.some(hasRecordedWork)){alert('This Chapter contains earned work. Archive its Campaigns instead.');return;}
+  const msg=`Delete "${ch.title}"?\n\nThis Chapter Quest contains ${subs.length} Campaign${subs.length===1?'':'s'} and ${childQuests.length} Active Quest${childQuests.length===1?'':'s'}. Deleting it will permanently delete the Chapter Quest and everything inside it. This cannot be undone.`;
   if(!confirm(msg))return;
   state.quests=state.quests.filter(q=>!subIds.has(q.parentSubQuestId));
   state.subQuests=state.subQuests.filter(s=>s.chapterId!==id);
@@ -1401,14 +1434,14 @@ function editSubQuest(id){
   const chapter=state.chapterQuests.find(c=>c.id===sub.chapterId);
   const cornerstone=(sub.freeStanding||!sub.chapterId)?'Free Quest':(chapter?.cornerstone||cornerstoneNames()[0]||'');
   renderDirect(`<div class="screen with-sticky">
-    <h2>Edit Sub-Quest</h2>
-    <div class="field"><label>Cornerstone</label><select id="editSubCornerstone" onchange="updateSubQuestChapterChoices('editSubCornerstone','editSubChapter')">${subQuestCornerstoneNames().map(n=>`<option value="${esc(n)}" ${n===cornerstone?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+    <h2>Edit Campaign</h2>
+    <div class="field"><label>Cornerstone</label><select id="editSubCornerstone" onchange="updateSubQuestChapterChoices('editSubCornerstone','editSubChapter')">${subQuestCornerstoneNames().map(n=>`<option value="${esc(n)}" ${n===cornerstone?'selected':''}>${esc(n==='Free Quest'?'Standalone Campaign':n)}</option>`).join('')}</select></div>
     <div class="field"><label>Chapter Quest</label><select id="editSubChapter">${subQuestChapterOptions(cornerstone,sub.chapterId)}</select></div>
     <div class="field"><label>Title</label><input id="editSubTitle" value="${esc(sub.title)}"></div>
     <div class="field"><label>Description (Optional)</label><textarea id="editSubDesc">${esc(sub.description||'')}</textarea></div>
     <div class="sticky-actions">
       <button class="btn primary" onclick="saveSubQuest('${id}')">Save Changes</button>
-      <button class="btn danger" onclick="deleteSubQuest('${id}')">Permanently delete (correction only)</button>
+      ${campaignContainsWork(id)?`<button class="btn ghost" onclick="changeSubLifecycle('${id}','archive')">Archive Campaign</button>`:`<button class="btn danger" onclick="deleteSubQuest('${id}')">Delete Campaign</button>`}
       <button class="btn ghost" onclick="openHierarchyDetail('sub','${id}')">Cancel</button>
     </div>
   </div>`);
@@ -1426,8 +1459,8 @@ function saveSubQuest(id){
 }
 function deleteSubQuest(id){
   const sub=state.subQuests.find(x=>x.id===id);if(!sub)return;
-  const children=state.quests.filter(q=>q.parentSubQuestId===id);
-  const msg=`Delete "${sub.title}"?\n\nThis Sub-Quest contains ${children.length} Active Quest${children.length===1?'':'s'}. Deleting it will permanently delete the Sub-Quest and everything inside it. This cannot be undone.`;
+  const children=state.quests.filter(q=>q.parentSubQuestId===id);if(children.some(hasRecordedWork)){alert('This Campaign contains earned work. Archive it instead.');return;}
+  const msg=`Delete "${sub.title}"?\n\nThis Campaign contains ${children.length} Active Quest${children.length===1?'':'s'}. Deleting it will permanently delete the Campaign and everything inside it. This cannot be undone.`;
   if(!confirm(msg))return;
   state.quests=state.quests.filter(q=>q.parentSubQuestId!==id);
   state.subQuests=state.subQuests.filter(s=>s.id!==id);
@@ -1436,7 +1469,7 @@ function deleteSubQuest(id){
 
 function openCompletedQuestFolder(subId){state.completedFolderSubId=subId;save();go('completedQuestFolder')}
 function completedQuestFolder(){
-  const sub=state.subQuests.find(x=>x.id===state.completedFolderSubId);if(!sub)return `<div class="screen"><h2>Completed Quests</h2><div class="card sub">Sub-Quest not found.</div></div>`;
+  const sub=state.subQuests.find(x=>x.id===state.completedFolderSubId);if(!sub)return `<div class="screen"><h2>Completed Quests</h2><div class="card sub">Campaign not found.</div></div>`;
   const qs=state.quests.filter(q=>q.parentSubQuestId===sub.id&&q.completed).sort((a,b)=>new Date(b.completedAt||0)-new Date(a.completedAt||0));
   return `<div class="screen"><h2>Completed Quests</h2><div class="sub" style="margin-bottom:12px">${esc(sub.title)}</div>
     ${qs.length?qs.map(q=>`<div class="card completed" onclick="openLoggedQuest('${q.id}',false)"><div class="between"><strong>${esc(q.title)}</strong><span>Completed</span></div><div class="sub small">${starDisplay(q.stars,q.earnedStars||0,true)}</div></div>`).join(''):'<div class="card sub">No completed Quests.</div>'}
@@ -1469,16 +1502,16 @@ function hierarchyDetail(){
   const completedQuests=allSubQuests.filter(q=>q.completed);
   const heading=type==='chapter'?`${esc(obj.title)} - ${esc(obj.archetype)}`:esc(obj.title);
   return `<div class="screen"><h2>${heading}</h2>
-    <div class="row" style="align-items:stretch"><div class="detail-field" style="flex:1;margin-top:0"><b>Cornerstone</b>${esc(chapter?.cornerstone||'—')}</div><div class="detail-field" style="flex:1;margin-top:0"><b>Quest Type</b>${type==='chapter'?'Chapter Quest':'Sub-Quest'}</div></div>
+    <div class="row" style="align-items:stretch"><div class="detail-field" style="flex:1;margin-top:0"><b>Cornerstone</b>${esc(chapter?.cornerstone||'—')}</div><div class="detail-field" style="flex:1;margin-top:0"><b>Quest Type</b>${type==='chapter'?'Chapter Quest':'Campaign'}</div></div>
     ${type==='sub'?`<div class="detail-field"><b>Chapter Quest</b>${esc(chapter?.title||'—')}</div>`:''}
     <div class="detail-field"><b>Description</b>${esc(obj.description||'—')}</div>
-    ${type==='chapter'?`<div class="between" style="margin-top:18px"><h3 style="margin:0">Sub-Quests</h3><button class="btn" style="width:auto;margin:0" onclick="openCreateSubQuest('${id}')">＋ Sub-Quest</button></div>
-      <div style="margin-top:10px">${subs.length?subs.map(s=>`<div class="card" draggable="true" ondragstart="subDragStart(event,'${s.id}')" ondragover="event.preventDefault()" ondrop="subDropOnChapter(event,'${s.id}','${id}')" onclick="openHierarchyDetail('sub','${s.id}','chapter','${id}')"><div class="between"><span><span class="drag-handle" title="Drag to reorder" onclick="event.stopPropagation()">≡</span> <strong>${esc(s.title)}</strong></span></div>${constructionPanel(s,{compact:true})}</div>`).join(''):'<div class="card sub">No Sub-Quests yet.</div>'}</div>`:
+    ${type==='chapter'?`<div class="between" style="margin-top:18px"><h3 style="margin:0">Campaigns</h3><button class="btn" style="width:auto;margin:0" onclick="openCreateSubQuest('${id}')">＋ Campaign</button></div>
+      <div style="margin-top:10px">${subs.length?subs.map(s=>`<div class="card" draggable="true" ondragstart="subDragStart(event,'${s.id}')" ondragover="event.preventDefault()" ondrop="subDropOnChapter(event,'${s.id}','${id}')" onclick="openHierarchyDetail('sub','${s.id}','chapter','${id}')"><div class="between"><span><span class="drag-handle" title="Drag to reorder" onclick="event.stopPropagation()">≡</span> <strong>${esc(s.title)}</strong></span></div>${constructionPanel(s,{compact:true})}</div>`).join(''):'<div class="card sub">No Campaigns yet.</div>'}</div>`:
       `<div class="between" style="margin-top:18px"><h3 style="margin:0">Active Quests</h3><button class="btn" style="width:auto;margin:0" onclick="openCreateActiveQuest('${id}')">＋ Active Quest</button></div>
       <div style="margin-top:10px">${activeQuests.length?activeQuests.map(q=>`<div class="card" onclick="openLoggedQuest('${q.id}',false)"><div class="between"><strong>${esc(q.title)}</strong><span>Active</span></div><div class="sub small">Active Quest · ${starDisplay(q.stars,q.earnedStars||0,false)}</div></div>`).join(''):'<div class="card sub">No Active Quests yet.</div>'}
       ${completedQuests.length?`<div class="card quest-card" style="margin-top:12px" onclick="openCompletedQuestFolder('${id}')"><div class="between"><strong>📁 Completed Quests</strong><span>${completedQuests.length}</span></div><div class="sub small">View completed Active Quests</div></div>`:''}</div>`}
     <button class="btn" onclick="${type==='chapter'?`editChapterQuest('${id}')`:`editSubQuest('${id}')`}">Edit Quest</button>
-    <button class="btn primary" onclick="alert('Chapter/Sub-Quest completion will use the universal completion survey.')">Complete Quest</button>
+    <button class="btn primary" onclick="alert('Chapter/Campaign completion will use the universal completion survey.')">Complete Quest</button>
     <button class="btn ghost" onclick="hierarchyTierBack('${type}','${id}')">← Back to ${type==='sub'?'Chapter Quest':'Cornerstone'}</button>
     </div>`;
 }
@@ -1486,7 +1519,7 @@ function createChapter(){
   const d=state.placedCornerstone?.name||'',opts=ARCH[d]||[];
   const tip=!state.helpSeen.chapter;state.helpSeen.chapter=true;save();
   return `<div class="screen"><h2>New Chapter Quest</h2>
-    ${tip?`<div class="tip">Chapter Quests represent the bigger goals and pursuits in your life. They contain the smaller Sub-Quests and Quests that help you make progress. Each Chapter Quest becomes a building in its Cornerstone District.</div>`:`<button class="btn ghost" onclick="alert('Chapter Quests represent the bigger goals and pursuits in your life. They contain the smaller Sub-Quests and Quests that help you make progress. Each Chapter Quest becomes a building in its Cornerstone District.')">? Chapter Quest Help</button>`}<div class="field"><label>Cornerstone</label><input value="${esc(d)}" disabled></div><div class="field"><label>Archetype</label><select id="chapterArch">${opts.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Title</label><input id="chapterTitle"></div><div class="field"><label>Description (Optional)</label><textarea id="chapterDesc"></textarea></div><button class="btn primary" onclick="submitChapter()">＋ Create Chapter Quest</button><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`;
+    ${tip?`<div class="tip">Chapter Quests represent the bigger goals and pursuits in your life. They contain the smaller Campaigns and Quests that help you make progress. Each Chapter Quest becomes a building in its Cornerstone District.</div>`:`<button class="btn ghost" onclick="alert('Chapter Quests represent the bigger goals and pursuits in your life. They contain the smaller Campaigns and Quests that help you make progress. Each Chapter Quest becomes a building in its Cornerstone District.')">? Chapter Quest Help</button>`}<div class="field"><label>Cornerstone</label><input value="${esc(d)}" disabled></div><div class="field"><label>Archetype</label><select id="chapterArch">${opts.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Title</label><input id="chapterTitle"></div><div class="field"><label>Description (Optional)</label><textarea id="chapterDesc"></textarea></div><button class="btn primary" onclick="submitChapter()">＋ Create Chapter Quest</button><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`;
 }
 function submitChapter(){
   const title=document.getElementById('chapterTitle').value.trim();if(!title){alert('Title is required.');return}
@@ -1504,12 +1537,12 @@ function createSubQuest(){
   const selectedCornerstone=d.freeStanding?'Free Quest':(selectedChapter?.cornerstone||state.placedCornerstone?.name||'Free Quest');
   const chapterForCornerstone=selectedChapter||state.chapterQuests.find(c=>c.cornerstone===selectedCornerstone);
   save();
-  return `<div class="screen"><h2>New Sub-Quest</h2>
-    <div class="field"><label>Cornerstone</label><select id="subCornerstone" onchange="updateSubQuestChapterChoices('subCornerstone','subChapter')">${subQuestCornerstoneNames().map(n=>`<option value="${esc(n)}" ${n===selectedCornerstone?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+  return `<div class="screen"><h2>New Campaign</h2>
+    <div class="field"><label>Cornerstone</label><select id="subCornerstone" onchange="updateSubQuestChapterChoices('subCornerstone','subChapter')">${subQuestCornerstoneNames().map(n=>`<option value="${esc(n)}" ${n===selectedCornerstone?'selected':''}>${esc(n==='Free Quest'?'Standalone Campaign':n)}</option>`).join('')}</select></div>
     <div class="field"><label>Chapter Quest</label><select id="subChapter">${subQuestChapterOptions(selectedCornerstone,chapterForCornerstone?.id||'')}</select></div>
     <div class="field"><label>Title</label><input id="subTitle"></div>
     <div class="field"><label>Description (Optional)</label><textarea id="subDesc"></textarea></div>
-    <button class="btn primary" onclick="submitSubQuest()">＋ Create Sub-Quest</button><button class="btn ghost" onclick="cancelCreateSubQuest()">Back</button></div>`;
+    <button class="btn primary" onclick="submitSubQuest()">＋ Create Campaign</button><button class="btn ghost" onclick="cancelCreateSubQuest()">Back</button></div>`;
 }
 function cancelCreateSubQuest(){
   const d=state.subQuestDefaults||{};state.subQuestDefaults=null;save();
@@ -1525,7 +1558,7 @@ function submitSubQuest(){
 }
 let childStars=1;
 function createChildQuest(){
-  return `<div class="screen"><h2>New Active Quest</h2><div class="field"><label>Sub-Quest</label><select id="childSub">${state.subQuests.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select></div><div class="field"><label>Stars</label><div class="stars" id="childStars">${[1,2,3].map(n=>`<span class="star ${n===1?'gold':'empty'}" data-n="${n}" onclick="pickChildStars(${n})">★</span>`).join('')}</div></div><div class="field"><label>Title</label><input id="childTitle"></div><div class="row"><div class="field" style="flex:1"><label>Start Date</label><input id="childStartDate" type="date" value="${todayISO()}"></div><div class="field" style="flex:1"><label>Start Time</label><input id="childStartTime" type="time" value="${currentTimeHM()}"></div></div><div class="row"><div class="field" style="flex:1"><label>Time Limit — Date</label><input id="childDate" type="date" value="${todayISO()}"></div><div class="field" style="flex:1"><label>Time (Optional)</label><input id="childTime" type="time"></div></div><button class="btn primary" onclick="submitChildQuest()">＋ Create Active Quest</button><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`;
+  return `<div class="screen"><h2>New Active Quest</h2><div class="field"><label>Campaign</label><select id="childSub">${state.subQuests.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('')}</select></div><div class="field"><label>Stars</label><div class="stars" id="childStars">${[1,2,3].map(n=>`<span class="star ${n===1?'gold':'empty'}" data-n="${n}" onclick="pickChildStars(${n})">★</span>`).join('')}</div></div><div class="field"><label>Title</label><input id="childTitle"></div><div class="row"><div class="field" style="flex:1"><label>Start Date</label><input id="childStartDate" type="date" value="${todayISO()}"></div><div class="field" style="flex:1"><label>Start Time</label><input id="childStartTime" type="time" value="${currentTimeHM()}"></div></div><div class="row"><div class="field" style="flex:1"><label>Time Limit — Date</label><input id="childDate" type="date" value="${todayISO()}"></div><div class="field" style="flex:1"><label>Time (Optional)</label><input id="childTime" type="time"></div></div><button class="btn primary" onclick="submitChildQuest()">＋ Create Active Quest</button><button class="btn ghost" onclick="go('cornerstoneLanding')">Back</button></div>`;
 }
 function pickChildStars(n){childStars=n;document.querySelectorAll('#childStars .star').forEach(el=>{const on=Number(el.dataset.n)<=n;el.classList.toggle('gold',on);el.classList.toggle('empty',!on)})}
 function submitChildQuest(){
@@ -1612,7 +1645,7 @@ function buildingProgress(quests,confirmed=false){
  const values=quests.map(questValue);
  const earned=values.reduce((s,v)=>s+v.earned,0);
  const canConfirm=earned>0&&quests.every(q=>q.archived||q.earned.length===q.capacity);
- if(confirmed&&!canConfirm)throw new RangeError('Unfinished or empty Sub-Quest');
+ if(confirmed&&!canConfirm)throw new RangeError('Unfinished or empty Campaign');
  const reserve=confirmed?0:GHOST_RESERVE;
  const total=earned+reserve;
  const percent=confirmed?100:100*earned/total;
@@ -1633,25 +1666,25 @@ function buildingSize(quests,previousTier=0,scopeChange='none'){
 }
 // Lifecycle API: one immutable logical Quest per id, separate from the web
 // app's historical resolution rows. Global EXP/rewards/Chronicle are not
-// changed by this engine. Persist the returned Sub-Quest object.
+// changed by this engine. Persist the returned Campaign object.
 function requireId(id){if(typeof id!=='string'||!id.trim())throw new TypeError('Expected a nonempty id');return id;}
 function cloneQuest(q){validateQuest(q);return {...q,earned:q.earned.map(s=>({...s}))};}
 function createSubQuest(id){
  return {id:requireId(id),quests:[],tier:0,finishedTier:0,confirmed:false,archived:false};
 }
 function validateSubQuest(sub){
- if(!sub||typeof sub!=='object')throw new TypeError('Invalid Sub-Quest');
+ if(!sub||typeof sub!=='object')throw new TypeError('Invalid Campaign');
  requireId(sub.id);
  if(!Array.isArray(sub.quests)||sub.quests.length>50)throw new RangeError('Invalid quest count');
  integer(sub.tier,0,5);integer(sub.finishedTier,0,sub.tier);
- if(typeof sub.confirmed!=='boolean'||typeof sub.archived!=='boolean')throw new TypeError('Invalid Sub-Quest flags');
+ if(typeof sub.confirmed!=='boolean'||typeof sub.archived!=='boolean')throw new TypeError('Invalid Campaign flags');
  const ids=new Set();
  sub.quests.forEach(q=>{validateQuest(q);requireId(q.id);if(ids.has(q.id))throw new RangeError('Duplicate logical Quest id');ids.add(q.id);});
  if(sub.tier<tierForCount(sub.quests.filter(q=>q.earned.length>0).length))throw new RangeError('Tier below earned Quest count');
- if(sub.confirmed&&(!buildingProgress(sub.quests).canConfirm||sub.finishedTier!==sub.tier))throw new RangeError('Invalid confirmed Sub-Quest');
+ if(sub.confirmed&&(!buildingProgress(sub.quests).canConfirm||sub.finishedTier!==sub.tier))throw new RangeError('Invalid confirmed Campaign');
 }
 function copySubQuest(sub){validateSubQuest(sub);return {...sub,quests:sub.quests.map(cloneQuest)};}
-function requireOpen(sub){if(sub.archived)throw new RangeError('Restore the Sub-Quest first');if(sub.confirmed)throw new RangeError('Reopen the Sub-Quest first');}
+function requireOpen(sub){if(sub.archived)throw new RangeError('Restore the Campaign first');if(sub.confirmed)throw new RangeError('Reopen the Campaign first');}
 function findQuestIndex(sub,id){requireId(id);const n=sub.quests.findIndex(q=>q.id===id);if(n<0)throw new RangeError('Quest not found');return n;}
 function syncSize(sub,scopeChange='none'){
  sub.tier=buildingSize(sub.quests,sub.tier,scopeChange).tier;
@@ -1664,7 +1697,7 @@ function syncSize(sub,scopeChange='none'){
 }
 function addQuest(sub,id,capacity){
  const s=copySubQuest(sub);requireOpen(s);requireId(id);
- if(s.quests.length>=50)throw new RangeError('Sub-Quest capacity reached');
+ if(s.quests.length>=50)throw new RangeError('Campaign capacity reached');
  if(s.quests.some(q=>q.id===id))throw new RangeError('Duplicate logical Quest id');
  s.quests.push({id,...createQuest(capacity),archived:false});return syncSize(s);
 }
@@ -1675,7 +1708,7 @@ function earnStars(sub,id,newStars,timeRating,difficultyRating){
 }
 function archiveQuest(sub,id){
  const s=copySubQuest(sub);
- if(s.archived)throw new RangeError('Restore the Sub-Quest first');
+ if(s.archived)throw new RangeError('Restore the Campaign first');
  s.quests[findQuestIndex(s,id)].archived=true;return syncSize(s);
 }
 function restoreQuest(sub,id){
@@ -1683,13 +1716,13 @@ function restoreQuest(sub,id){
  s.quests[findQuestIndex(s,id)].archived=false;return syncSize(s);
 }
 function deleteQuest(sub,id){
- const s=copySubQuest(sub);if(s.archived)throw new RangeError('Restore the Sub-Quest first');
+ const s=copySubQuest(sub);if(s.archived)throw new RangeError('Restore the Campaign first');
  const [removed]=s.quests.splice(findQuestIndex(s,id),1);return syncSize(s,removed.earned.length?'delete':'none');
 }
 function moveQuest(source,destination,id){
  const from=copySubQuest(source),to=copySubQuest(destination);
- if(from.id===to.id)throw new RangeError('Select a different Sub-Quest');
- if(from.archived)throw new RangeError('Restore the source Sub-Quest first');
+ if(from.id===to.id)throw new RangeError('Select a different Campaign');
+ if(from.archived)throw new RangeError('Restore the source Campaign first');
  requireOpen(to);
  if(to.quests.length>=50)throw new RangeError('Destination capacity reached');
  if(to.quests.some(q=>q.id===id))throw new RangeError('Duplicate destination Quest id');
@@ -1703,7 +1736,7 @@ function confirmSubQuest(sub){
 }
 function reopenSubQuest(sub){
  const s=copySubQuest(sub);
- if(s.archived)throw new RangeError('Restore the Sub-Quest first');
+ if(s.archived)throw new RangeError('Restore the Campaign first');
  s.confirmed=false;return s;
 }
 function archiveSubQuest(sub){const s=copySubQuest(sub);s.archived=true;return s;}
@@ -1747,7 +1780,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=engine;
 return engine;
 })();
 // v4W.12: adapter between existing Quest history and the standalone engine.
-// Quest rows remain authoritative; only Sub-Quest lifecycle state is persisted.
+// Quest rows remain authoritative; only Campaign lifecycle state is persisted.
 const constructionEngine=engine;
 function getSub(id){return state.subQuests.find(s=>s.id===id)}
 function logicalId(q){return q.rootQuestId||q.id}
@@ -1758,8 +1791,8 @@ function groupedQuestRows(rows=state.quests){
 }
 function latestQuestRows(rows=state.quests){return groupedQuestRows(rows).map(g=>g.at(-1))}
 function isArchivedQuest(q){return !!(questLineageRoot(q)?.archived||q?.archived)}
-function parentArchived(q){return !!getSub(q?.parentSubQuestId)?.construction?.archived}
-function blockedQuest(q){return !q||isArchivedQuest(q)||parentArchived(q)||!!getSub(q.parentSubQuestId)?.construction?.confirmed}
+function parentArchived(q){return !!getSub(q?.parentSubQuestId)?.construction?.archived||!!(parentActive(q)&&isArchivedQuest(parentActive(q)))}
+function blockedQuest(q){return !q||isOrganizer(q)||isArchivedQuest(q)||parentArchived(q)||!!getSub(q.parentSubQuestId)?.construction?.confirmed}
 function activeQuestRow(q){return !q.completed&&!blockedQuest(q)}
 function ratingOrDefault(v){const n=Number(v);return [1,2,3].includes(n)?n:1}
 function capacityOf(q){return Math.max(1,Math.min(3,Math.trunc(Number(q.stars)||1)))}
@@ -1775,7 +1808,7 @@ function reconstructLogicalQuest(rows){
   const delta=Math.max(0,recorded-model.earned.length);
   if(delta)model=constructionEngine.resolveQuest(model,delta,ratingOrDefault(row.timeRating),ratingOrDefault(row.difficultyRating));
  }
- model.archived=!!(root.archived||latest.archived);
+ model.archived=!!(root.archived||latest.archived||parentArchived(root)||isOrganizer(root));
  model.deadline=questDeadline(latest)?.getTime()??null;
  return model;
 }
@@ -1818,15 +1851,17 @@ function syncScopeChanges(before){
 function scopeSnapshot(){return new Map(state.subQuests.map(s=>[s.id,subModels(s.id)]))}
 function constructionGuard(subId,{incoming=1,allowExisting=false}={}){
  if(!subId)return true;
- const sub=getSub(subId);if(!sub){alert('Choose an existing Sub-Quest.');return false;}
- if(sub.construction?.archived){alert('Restore the Sub-Quest first.');return false;}
- if(sub.construction?.confirmed&&!allowExisting){alert('Reopen the completed Sub-Quest first.');return false;}
- if(incoming>0&&subGroups(subId).length+incoming>50){alert('This Sub-Quest supports up to 50 Active Quests, including archived Quests.');return false;}
+ const sub=getSub(subId);if(!sub){alert('Choose an existing Campaign.');return false;}
+ if(sub.construction?.archived){alert('Restore the Campaign first.');return false;}
+ if(sub.construction?.confirmed&&!allowExisting){alert('Reopen the completed Campaign first.');return false;}
+ if(incoming>0&&subGroups(subId).length+incoming>50){alert('This Campaign supports up to 50 logical Quests, including parents, Sub-Quests and archived Quests. No Quests were added.');return false;}
  return true;
 }
 function editPlacementAllowed(q,base){
  const incomingId=base.parentSubQuestId, oldId=q?.parentSubQuestId||null;
- if(q&&parentArchived(q)){alert('Restore the Sub-Quest first.');return false;}
+ if(q&&parentArchived(q)){alert('Restore the parent or Campaign first.');return false;}
+ if(q&&parentActive(q)&&(base.parentSubQuestId!==q.parentSubQuestId||base.type!=='Quest'||base.repeat!=='Never')){alert('A Sub-Quest stays with its parent Active Quest.');return false;}
+ if(q&&isOrganizer(q)&&(!incomingId||base.repeat!=='Never')){alert('An Active Quest with Sub-Quests must remain in a Campaign and cannot repeat.');return false;}
  if(q){
   const history=lineageInstances(q);
   if(history.some(x=>x.completed)&&base.stars!==capacityOf(questLineageRoot(q))){alert('Star capacity is locked after a resolution. Reopen to earn remaining stars or create a new Quest.');return false;}
@@ -1837,23 +1872,21 @@ function editPlacementAllowed(q,base){
  if(!incomingId)return true;
  if(oldId===incomingId)return constructionGuard(incomingId,{incoming:0,allowExisting:true});
  const members=q?(isRecurring(q)?state.quests.filter(x=>(x.seriesId||x.id)===(q.seriesId||q.id)):lineageInstances(q)):[];
- const incoming=Math.max(1,new Set(members.map(logicalId)).size);
+ const incoming=Math.max(1,new Set([...members,...(q&&isOrganizer(q)?childRows(q):[])].map(logicalId)).size);
  return constructionGuard(incomingId,{incoming});
 }
 function updateQuestArchive(id,archive){
  const q=getQuest(id);if(!q)return false;
- if(parentArchived(q)){alert('Restore its Sub-Quest first.');return false;}
- if(!archive&&getSub(q.parentSubQuestId)?.construction?.confirmed){alert('Reopen the completed Sub-Quest before restoring this Quest.');return false;}
+ if(parentArchived(q)){alert('Restore its Campaign first.');return false;}
+ if(!archive&&getSub(q.parentSubQuestId)?.construction?.confirmed){alert('Reopen the completed Campaign before restoring this Quest.');return false;}
  // The archive covers the logical Quest lineage, not the recurring series.
- const sub=getSub(q.parentSubQuestId),m=sub&&modelForSub(sub.id);
  try{
-  if(m){const updated=archive?constructionEngine.archiveQuest(m,logicalId(q)):constructionEngine.restoreQuest(m,logicalId(q));storeConstruction(sub,updated);}
   lineageInstances(q).forEach(x=>x.archived=archive);
   updateAllConstruction();save();return true;
  }catch(error){alert(error.message);return false;}
 }
 function archiveQuestUI(id){
- if(!confirm('Archive this Quest? Earned stars, rewards and construction are retained. Unfinished stars no longer block Sub-Quest completion.'))return;
+ if(!confirm('Archive this Quest and any Sub-Quests beneath it? Earned stars, rewards and construction are retained. Unfinished stars no longer block Campaign completion.'))return;
  if(updateQuestArchive(id,true)){state.currentQuest={kind:'quest',...getQuest(id)};render();}
 }
 function restoreQuestUI(id){
@@ -1861,8 +1894,8 @@ function restoreQuestUI(id){
 }
 function changeSubLifecycle(id,action){
  const s=getSub(id),m=modelForSub(id);if(!s)return;
- if(!m&&action!=='archive'&&action!=='restore'){alert('This legacy Sub-Quest exceeds 50 logical Quests. Move or delete enough Quests to continue.');return;}
- if(action==='archive'&&!confirm('Archive this Sub-Quest and remove its building from the settlement? All work and rewards are retained.'))return;
+ if(!m&&action!=='archive'&&action!=='restore'){alert('This legacy Campaign exceeds 50 logical Quests. Move or delete enough Quests to continue.');return;}
+ if(action==='archive'&&!confirm('Archive this Campaign and remove its building from the settlement? All work and rewards are retained.'))return;
  try{
   if(m){const fn={confirm:'confirmSubQuest',reopen:'reopenSubQuest',archive:'archiveSubQuest',restore:'restoreSubQuest'}[action];const updated=constructionEngine[fn](m);storeConstruction(s,updated);}
   else s.construction={...(s.construction||{}),archived:action==='archive'};
@@ -1871,6 +1904,7 @@ function changeSubLifecycle(id,action){
 }
 function questStatusLabel(q){
  if(isArchivedQuest(q)||parentArchived(q))return 'Archived';
+ if(isOrganizer(q))return organizerComplete(q)?'Complete · Sub-Quests':'Organizing Sub-Quests';
  if(cumulativeEarnedStars(q)>=capacityOf(questLineageRoot(q)))return 'Complete';
  if(q.completed)return cumulativeEarnedStars(q)>0?'Partially resolved':'Resolved without stars';
  return cumulativeEarnedStars(q)>0?'In progress':'Active';
@@ -1889,7 +1923,7 @@ function reconciliationActions(q,stage){
  return `<div class="lb-review-actions"><button class="btn ${stage==='archive'?'':'primary'}" onclick="reviewResolve('${q.id}')">Resolve</button><button class="btn" onclick="reviewReschedule('${q.id}')">Reschedule</button><button class="btn" onclick="reviewRemoveDeadline('${q.id}')">Remove deadline</button><button class="btn ${stage==='archive'?'primary':''}" onclick="reviewArchive('${q.id}')">Archive</button></div>`;
 }
 function reviewResolve(id){const q=getQuest(id);if(!q||blockedQuest(q)||q.completed)return;state.currentQuest={kind:'quest',...q};state.questInstanceViewId=q.id;state.resolutionStars=cumulativeEarnedStars(q);state.resolutionTime=null;state.resolutionDifficulty=null;go('resolve')}
-function reviewReschedule(id){state.questInstanceViewId=id;state.currentQuest={kind:'quest',...getQuest(id)};openExtendTimeLimit(id)}
+function reviewReschedule(id){state.extensionReturn='reconciliation';state.questInstanceViewId=id;state.currentQuest={kind:'quest',...getQuest(id)};openExtendTimeLimit(id)}
 function reviewRemoveDeadline(id){const q=getQuest(id);if(!q||blockedQuest(q)||q.completed||isRecurring(q))return;if(!confirm('Remove this Quest’s deadline? It will remain active.'))return;q.timeLimitDate='';q.timeLimitTime='';q.noDeadline=true;save();render()}
 function reviewArchive(id){if(!confirm('Archive this Quest? All previously earned work and rewards are retained.'))return;if(updateQuestArchive(id,true))render()}
 function reconciliation(){
@@ -1958,39 +1992,39 @@ function sizeGraphic(v){
  </div>`;
 }
 function constructionPanel(s,{compact=false,controls=false}={}){
- if(s.construction?.archived)return compact?'<div class="sub small">Archived · Building hidden</div>':'<div class="card"><h3>Archived project</h3><p class="sub">Building hidden. Your earned work is preserved.</p><button class="btn primary" onclick="changeSubLifecycle(\''+s.id+'\',\'restore\')">Restore Sub-Quest</button></div>';
+ if(s.construction?.archived)return compact?'<div class="sub small">Archived · Building hidden</div>':'<div class="card"><h3>Archived project</h3><p class="sub">Building hidden. Your earned work is preserved.</p><button class="btn primary" onclick="changeSubLifecycle(\''+s.id+'\',\'restore\')">Restore Campaign</button></div>';
  const m=modelForSub(s.id);
- if(!m)return '<div class="card sub">More than 50 logical Quests in this legacy Sub-Quest. Move or delete Quests before calculating construction.</div>';
+ if(!m)return '<div class="card sub">More than 50 logical Quests in this legacy Campaign. Move or delete Quests before calculating construction.</div>';
  const v=constructionEngine.subQuestView(m);
  if(compact)return `<div class="progress"><div style="width:${v.percent}%"></div></div><div class="sub small">${v.tier?esc(v.name)+' · ':''}${v.displayPercent}% constructed${v.confirmed?' · Complete':''}</div>`;
  const shares=v.shares, labels=contributionLabels([...shares,v.reserveShare]);
  const groups=subGroups(s.id);
- const legend=m.quests.map((q,i)=>shares[i]>0?`<div class="lb-share-row"><span class="lb-swatch" style="background:${constructionColors[i%constructionColors.length]}"></span><span>${esc(groups[i]?.[0]?.title||'Quest')}${q.archived?' (archived)':''}</span><strong>${labels[i]}%</strong></div>`:'').filter(Boolean).join('');
+ const legend=m.quests.map((q,i)=>shares[i]>0?`<div class="lb-share-row"><span class="lb-swatch" style="background:${constructionColors[i%constructionColors.length]}"></span><span>${esc(groups[i]?.[0]?.title||'Quest')}${isOrganizer(groups[i]?.[0])?' (prior work)':q.archived?' (archived)':''}</span><strong>${labels[i]}%</strong></div>`:'').filter(Boolean).join('');
  const segments=shares.map((p,i)=>p>0?`<div style="width:${p}%;background:${constructionColors[i%constructionColors.length]}" title="${esc(groups[i]?.[0]?.title||'Quest')} · ${labels[i]}%"></div>`:'').join('');
  const pending=m.quests.filter(q=>!q.archived&&q.earned.length<q.capacity).length;
- const slider=v.confirmed?`<button class="btn" onclick="changeSubLifecycle('${s.id}','reopen')">Reopen Sub-Quest</button>`:
-  `<div class="lb-complete"><label for="completeSlider">Confirm Sub-Quest completion</label><input id="completeSlider" type="range" min="0" max="100" value="0" aria-label="Slide to confirm Sub-Quest completion" ${v.canConfirm?'':'disabled'} onchange="if(Number(this.value)===100){changeSubLifecycle('${s.id}','confirm')}else{this.value=0}"><div class="sub small">${v.canConfirm?'Slide fully right to complete.':pending?pending+' unfinished Quest'+(pending===1?'':'s')+' — resolve or archive before completing.':'Earn at least one star to complete.'}</div></div>`;
+ const slider=v.confirmed?`<button class="btn" onclick="changeSubLifecycle('${s.id}','reopen')">Reopen Campaign</button>`:
+  `<div class="lb-complete"><label for="completeSlider">Confirm Campaign completion</label><input id="completeSlider" type="range" min="0" max="100" value="0" aria-label="Slide to confirm Campaign completion" ${v.canConfirm?'':'disabled'} onchange="if(Number(this.value)===100){changeSubLifecycle('${s.id}','confirm')}else{this.value=0}"><div class="sub small">${v.canConfirm?'Slide fully right to complete.':pending?pending+' unfinished Quest'+(pending===1?'':'s')+' — resolve or archive before completing.':'Earn at least one star to complete.'}</div></div>`;
  return `<div class="card lb-construction"><div class="between"><div><h3>Construction</h3><div class="sub small">${v.tier?esc(v.name)+' building':'No building'} · ${v.startedCount} started Quest${v.startedCount===1?'':'s'}</div></div><strong class="lb-percent">${v.displayPercent}%</strong></div>${sizeGraphic(v)}<div class="lb-segments" role="progressbar" aria-valuenow="${v.displayPercent}" aria-valuemin="0" aria-valuemax="100" aria-label="Construction progress">${segments}</div>${legend?'<details class="lb-legend" onclick="event.stopPropagation()"><summary>Quest contributions</summary>'+legend+'</details>':''}${controls?slider:''}</div>`;
 }
 function constructionOverview(){
  updateAllConstruction();
  const active=state.subQuests.filter(s=>!s.construction?.archived),archived=state.subQuests.filter(s=>s.construction?.archived);
- const card=s=>`<div class="card" data-project="${esc(s.id)}" onclick="openHierarchyDetail('sub','${s.id}')"><div class="between"><strong>${esc(s.title)}</strong><span class="sub small">${esc(state.chapterQuests.find(ch=>ch.id===s.chapterId)?.title||'Free Quest')}</span></div>${constructionPanel(s)}</div>`;
- return `<div class="screen"><h2>Construction</h2>${active.length?active.map(card).join(''):'<div class="card sub">Create a Sub-Quest to start a building.</div>'}<button class="btn primary" onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Sub-Quest</button>${archived.length?`<h3 style="margin-top:18px">Archived Sub-Quests</h3>${archived.map(card).join('')}`:''}</div>`;
+ const card=s=>`<div class="card" data-project="${esc(s.id)}" onclick="openHierarchyDetail('sub','${s.id}')"><div class="between"><strong>${esc(s.title)}</strong><span class="sub small">${esc(state.chapterQuests.find(ch=>ch.id===s.chapterId)?.title||'Standalone Campaign')}</span></div>${constructionPanel(s)}</div>`;
+ return `<div class="screen"><h2>Construction</h2>${active.length?active.map(card).join(''):'<div class="card sub">Create a Campaign to start a building.</div>'}<button class="btn primary" onclick="state.subQuestDefaults=null;go('createSubQuest')">＋ Campaign</button>${archived.length?`<h3 style="margin-top:18px">Archived Campaigns</h3>${archived.map(card).join('')}`:''}</div>`;
 }
 function subQuestDetail(s){
  const chapter=state.chapterQuests.find(c=>c.id===s.chapterId),archived=s.construction?.archived,confirmed=s.construction?.confirmed;
- const rows=latestQuestRows(state.quests.filter(q=>q.parentSubQuestId===s.id)).sort(activeQuestSort);
- const incomplete=rows.filter(q=>!isArchivedQuest(q)&&cumulativeEarnedStars(q)<capacityOf(questLineageRoot(q)));
- const completed=rows.filter(q=>!isArchivedQuest(q)&&cumulativeEarnedStars(q)>=capacityOf(questLineageRoot(q)));
+ const rows=latestQuestRows(state.quests.filter(q=>q.parentSubQuestId===s.id&&!q.parentActiveQuestId)).sort(activeQuestSort);
+ const incomplete=rows.filter(q=>!isArchivedQuest(q)&&!questFullyComplete(q));
+ const completed=rows.filter(q=>!isArchivedQuest(q)&&questFullyComplete(q));
  const archivedRows=rows.filter(isArchivedQuest);
- const card=q=>`<div class="card" onclick="openLoggedQuest('${q.id}',false)"><div class="between"><strong>${esc(questLineageRoot(q)?.title||q.title)}</strong><span>${cumulativeEarnedStars(q)}/${capacityOf(questLineageRoot(q))} ★</span></div><div class="sub small">${questStatusLabel(q)} ${overdueIndicator(q)}</div></div>`;
- return `<div class="screen"><h2>${esc(s.title)}</h2><div class="sub">${chapter?esc(chapter.cornerstone+' › '+chapter.title):'Free Quest'}</div>${s.description?`<div class="detail-field">${esc(s.description)}</div>`:''}${constructionPanel(s,{controls:true})}
+ const card=q=>`<div class="card" onclick="openLoggedQuest('${q.id}',false)"><div class="between"><strong>${esc(questLineageRoot(q)?.title||q.title)}</strong><span>${isOrganizer(q)?childSummary(q):cumulativeEarnedStars(q)+'/'+capacityOf(questLineageRoot(q))+' ★'}</span></div><div class="sub small">${questStatusLabel(q)} ${overdueIndicator(q)}</div></div>`;
+ return `<div class="screen"><h2>${esc(s.title)}</h2><div class="sub">${chapter?esc(chapter.cornerstone+' › '+chapter.title):'Standalone Campaign'}</div>${s.description?`<div class="detail-field">${esc(s.description)}</div>`:''}${constructionPanel(s,{controls:true})}
   <div class="between"><h3>Active Quests</h3><button class="btn" style="width:auto;margin:0" ${archived||confirmed?'disabled':''} onclick="openCreateActiveQuest('${s.id}')">＋ Active Quest</button></div>
   ${incomplete.length?incomplete.map(card).join(''):'<div class="card sub">No unfinished Active Quests.</div>'}
   ${completed.length?`<details class="card"><summary>Completed Quests (${completed.length})</summary>${completed.map(card).join('')}<button class="btn ghost" onclick="openCompletedQuestFolder('${s.id}')">View resolution history</button></details>`:''}
   ${archivedRows.length?`<details class="card"><summary>Archived Quests (${archivedRows.length})</summary>${archivedRows.map(card).join('')}</details>`:''}
-  ${!archived?`<button class="btn" onclick="editSubQuest('${s.id}')">Edit Sub-Quest</button><button class="btn ghost" onclick="changeSubLifecycle('${s.id}','archive')">Archive / dismantle</button>`:''}
+  ${!archived?`<button class="btn" onclick="editSubQuest('${s.id}')">Edit Campaign</button><button class="btn ghost" onclick="changeSubLifecycle('${s.id}','archive')">Archive / dismantle</button>`:''}
   <button class="btn ghost" onclick="go('constructionOverview')">All construction</button></div>`;
 }
 // File-local storage migration is isolated from the older application's key.
@@ -2002,9 +2036,88 @@ function importLifeBuilderSave(input){
  if(f.size>10*1024*1024){alert('Save file too large.');return;}
  const r=new FileReader();r.onload=()=>{try{
   const next=JSON.parse(r.result);if(!next||!Array.isArray(next.quests)||!Array.isArray(next.subQuests)||!Array.isArray(next.chapterQuests)||!Array.isArray(next.placedCornerstones)||!Array.isArray(next.placedBuildings))throw new Error('Invalid Life Builder save.');
-  if(!confirm('Replace your current v4W.12 save with this backup?'))return;
-  localStorage.setItem(SAVE_KEY,JSON.stringify(next));location.reload();
+  if(!confirm('Replace your current Life Builder save with this backup?'))return;
+  if(!preserveBeforeReplacement())return;localStorage.setItem(SAVE_KEY,JSON.stringify(next));location.reload();
  }catch(e){alert(e.message)}};r.readAsText(f);
+}
+
+// v4W.13 optional organizational level. Legacy Campaign fields retain their
+// meaning and IDs; only child rows carry a new parentActiveQuestId.
+function parentActive(q){
+ const root=q&&questLineageRoot(q);
+ return root?.parentActiveQuestId?getQuest(root.parentActiveQuestId)||null:null;
+}
+function childRows(q){
+ if(!q)return [];
+ const id=logicalId(q);return state.quests.filter(x=>x.parentActiveQuestId===id);
+}
+function childQuests(q){return latestQuestRows(childRows(q));}
+function isOrganizer(q){return !!q&&childRows(q).length>0;}
+function organizerComplete(q){
+ const children=childQuests(q);
+ return children.length>0&&children.every(c=>isArchivedQuest(c)||cumulativeEarnedStars(c)>=capacityOf(questLineageRoot(c)));
+}
+function questFullyComplete(q){return isOrganizer(q)?organizerComplete(q):cumulativeEarnedStars(q)>=capacityOf(questLineageRoot(q));}
+function childSummary(q){
+ const qs=childQuests(q),finished=qs.filter(x=>isArchivedQuest(x)||questFullyComplete(x)).length;
+ return finished+'/'+qs.length+' Sub-Quests';
+}
+function hasRecordedWork(q){
+ if(!q)return false;
+ return lineageInstances(q).some(x=>Number(x.earnedStars)>0||Number(x.rewardScore)>0||Number(x.reopenBaseStars)>0);
+}
+function deleteMembers(q){
+ if(!q)return [];
+ const roots=isRecurring(q)?state.quests.filter(x=>(x.seriesId||x.id)===(q.seriesId||q.id)):lineageInstances(q);
+ const rootIds=new Set(roots.map(logicalId));
+ return state.quests.filter(x=>rootIds.has(logicalId(x))||rootIds.has(x.parentActiveQuestId));
+}
+function mayDeleteQuest(q){return !!q&&!deleteMembers(q).some(hasRecordedWork);}
+function campaignContainsWork(id){return state.quests.some(q=>q.parentSubQuestId===id&&hasRecordedWork(q));}
+function chapterContainsWork(id){return state.subQuests.some(s=>s.chapterId===id&&campaignContainsWork(s.id));}
+function cornerstoneContainsWork(name){return state.chapterQuests.some(c=>c.cornerstone===name&&chapterContainsWork(c.id))||state.quests.some(q=>q.cornerstone===name&&hasRecordedWork(q));}
+function canAddChildren(q,count=1){
+ const root=q&&questLineageRoot(q);
+ if(!root||!root.parentSubQuestId||parentActive(root)){alert('Only an Active Quest in a Campaign can contain Sub-Quests.');return false;}
+ if(isRecurring(root)){alert('Repeating Active Quests cannot be subdivided in this version.');return false;}
+ if(isArchivedQuest(root)||parentArchived(root)){alert('Restore the Quest and Campaign first.');return false;}
+ return constructionGuard(root.parentSubQuestId,{incoming:count});
+}
+function openCreateNestedQuest(id){
+ const q=getQuest(id);if(!canAddChildren(q))return;
+ const root=questLineageRoot(q),h=questHierarchyFor(root);
+ state.editorDefaults={questType:'Cornerstone Quest',cornerstone:h.cornerstone||'Free Quest',chapterId:h.chapter?.id||'',subQuestId:root.parentSubQuestId,parentActiveQuestId:root.id,lockHierarchy:true,repeat:'Never',endDate:q.timeLimitDate||''};
+ state.pendingExtension=null;save();go('createQuest');
+}
+function organizerPanel(q){
+ const root=questLineageRoot(q),children=childQuests(root),closed=isArchivedQuest(root)||parentArchived(root)||getSub(root.parentSubQuestId)?.construction?.confirmed;
+ const canAdd=!closed&&!isRecurring(root);
+ const card=x=>'<div class="card" onclick="openLoggedQuest(\''+esc(x.id)+'\',false)"><div class="between"><strong>'+esc(questLineageRoot(x)?.title||x.title)+'</strong><span>'+cumulativeEarnedStars(x)+'/'+capacityOf(questLineageRoot(x))+' ★</span></div><div class="sub small">'+questStatusLabel(x)+' '+overdueIndicator(x)+'</div></div>';
+ return '<section class="lb-nested"><div class="lb-nested-head"><h3>Sub-Quests</h3>'+(canAdd?'<button class="btn" onclick="openCreateNestedQuest(\''+esc(root.id)+'\')">＋ Sub-Quest</button>':'')+'</div>'+
+ (children.length?'<p class="sub small">'+childSummary(root)+' resolved or archived. New rewards are earned only through Sub-Quests. Previously earned work is retained.</p>'+children.map(card).join(''):canAdd?'<p class="sub small">Optional: divide remaining work into smaller Quests. The parent stops earning new stars while it has Sub-Quests.</p>':'<div class="sub small">'+(isRecurring(root)?'Repeating Quests cannot be subdivided.':'Restore or reopen to add Sub-Quests.')+'</div>')+'</section>';
+}
+function refreshBatchPreview(){
+ const preview=document.getElementById('qeBatchPreview');if(!preview)return;
+ const n=Number(document.getElementById('qeBatchCount')?.value??1),numbered=document.getElementById('qeBatchNumbered')?.checked;
+ const title=document.getElementById('qeTitle')?.value.trim()||'Quest';
+ if(!Number.isInteger(n)||n<1||n>50){preview.textContent='Choose 1–50.';return;}
+ if(n>1&&document.getElementById('qeRepeat')?.value!=='Never'){preview.textContent='Set Repeat to Never for batch creation.';return;}
+ preview.textContent=n===1?'Create one Quest.':n+' independent Quests · '+n*createStars+' potential stars · '+(numbered?title+' 1 … '+title+' '+n:title+' (identical titles)');
+}
+function editFromExtension(id){const q=getQuest(id);if(!q)return;state.currentQuest={kind:'quest',...q};state.questInstanceViewId=id;state.screen='questDetail';renderDirect(questEditor('edit',id));}
+function preserveBeforeReplacement(){
+ try{const prior=localStorage.getItem(SAVE_KEY);if(prior)localStorage.setItem(SAVE_KEY+'_previous_replacement',prior);return true}
+ catch(e){alert('Could not create a recovery copy. Export your current save before replacing it.');return false}
+}
+
+function campaignFolderCards(qs,id){
+ const rows=qs.filter(q=>q.parentSubQuestId===id);
+ const visible=new Set(rows.map(logicalId));
+ const top=rows.filter(q=>!q.parentActiveQuestId||!visible.has(q.parentActiveQuestId));
+ return top.map(q=>'<div class="card quest-card '+(questFullyComplete(q)?'completed':'')+'" onclick="openLoggedQuest(\''+esc(q.id)+'\',false)"><div class="between"><strong>'+esc(q.title)+'</strong><span>'+(isOrganizer(q)?childSummary(q):cumulativeEarnedStars(q)+'/'+capacityOf(questLineageRoot(q))+' ★')+'</span></div><div class="sub small">'+(parentActive(q)?'Sub-Quest · '+esc(parentActive(q).title)+' · ':'')+questStatusLabel(q)+'</div></div>').join('')||'<div class="card sub">No matching Active Quests.</div>';
+}
+function cancelQuestExtension(){
+ const back=state.extensionReturn==='reconciliation';state.extensionReturn=null;state.pendingExtension=null;state.extendQuestId=null;save();go(back?'reconciliation':'questDetail');
 }
 
 syncTutorial();
